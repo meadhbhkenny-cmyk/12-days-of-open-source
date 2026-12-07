@@ -28,6 +28,8 @@ DOOR_DAYS = ["2026-12-08", "2026-12-09", "2026-12-10", "2026-12-11", "2026-12-14
              "2026-12-16", "2026-12-17", "2026-12-18", "2026-12-21", "2026-12-22", "2026-12-23"]
 DOOR_OPEN_MS = [int(datetime.fromisoformat(d + "T00:00:00+00:00").timestamp() * 1000) for d in DOOR_DAYS]
 ON_DAY_MS = 36 * 3600 * 1000
+# Saved for the reports, never sent back to the browser: anyone with a lead id can load its progress.
+PRIVATE = ("email", "name")
 
 
 def now_ms():
@@ -46,6 +48,9 @@ def checked_progress(new, old):
         saved = old.get(field) if isinstance(old.get(field), dict) else {}
         new[field] = {k: v for k, v in claimed.items()
                       if k in saved or (k.isdigit() and int(k) < 12 and allowed(DOOR_OPEN_MS[int(k)]))}
+    for k in PRIVATE:
+        if not new.get(k) and old.get(k):
+            new[k] = old[k]
     return new
 
 
@@ -221,7 +226,8 @@ class Handler(BaseHTTPRequestHandler):
         if m:
             if not LID.match(m.group(1)):
                 return self.send(400, '{"error":"bad lead id"}')
-            return self.send(200, STORE.get_progress(m.group(1)))
+            p = json.loads(STORE.get_progress(m.group(1)))
+            return self.send(200, json.dumps({k: v for k, v in p.items() if k not in PRIVATE}))
         if u.path == "/api/summary":
             if not self.admin(q):
                 return self.send(403, '{"error":"forbidden"}')
