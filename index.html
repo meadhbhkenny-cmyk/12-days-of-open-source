@@ -1,0 +1,1230 @@
+<title>12 Days of Open Source</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@500;700&family=Geist+Mono:wght@400&family=Inter:wght@400;600;800&display=swap">
+<style>
+/* A winter street at night, drawn in low-resolution pixel art on a canvas. Text lives in HTML over it.
+   Palette: night navy, snow, warm window light, Aiven Green for the player and anything you can act on. */
+:root{
+  --bg:#05080F; --night:#0B1026; --panel:#0E1430; --line:#27305A; --hair:rgba(255,255,255,.14);
+  --fg:#FFFFFF; --mute:rgba(255,255,255,.6); --soft:rgba(255,255,255,.86); --snow:#DCE6F5;
+  --green:#5FFA74; --gold:#FFD86B; --paper:#F3EBD0; --ink:#1B1A22;
+  --pix:"Pixelify Sans","Geist Mono",ui-monospace,monospace; --sans:"Inter",system-ui,-apple-system,sans-serif; --mono:"Geist Mono",ui-monospace,"SF Mono",Menlo,monospace;
+  --ease:cubic-bezier(.2,.7,.2,1);
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html,body{margin:0;height:100%}
+body{background:var(--bg);color:var(--fg);font-family:var(--sans);font-size:16px;line-height:1.5;overflow:hidden}
+#app{height:100vh;height:100dvh;display:flex;flex-direction:column}
+button{font:inherit;color:inherit}
+.btn{all:unset;cursor:pointer;display:inline-block;background:var(--green);color:var(--bg);font-family:var(--sans);font-weight:600;font-size:15px;padding:11px 22px;border-radius:9999px;text-align:center;transition:background .15s}
+.btn:hover{background:#8bfc9a}
+.btn.ghost{background:none;box-shadow:inset 0 0 0 1px rgba(255,255,255,.5);color:var(--fg)}
+.btn.ghost:hover{box-shadow:inset 0 0 0 1px #fff}
+.btn.big{font-size:17px;padding:14px 30px}
+.btn[disabled]{opacity:.4;cursor:not-allowed}
+.btn:focus-visible,.opt:focus-visible,.tb:focus-visible,#go:focus-visible{outline:2px solid var(--fg);outline-offset:3px}
+.row{display:flex;flex-wrap:wrap;gap:10px 12px;align-items:center}
+.note{font-size:14px;color:var(--mute);margin:0}
+.eyebrow{font-family:var(--mono);font-size:12px;letter-spacing:.12em;text-transform:uppercase;color:var(--green)}
+a{color:var(--green)}
+@keyframes rise{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+@keyframes bob{0%,100%{transform:translate(-50%,0)}50%{transform:translate(-50%,-4px)}}
+
+/* top bar */
+#top{display:flex;flex-wrap:wrap;gap:8px 20px;align-items:center;justify-content:space-between;padding:10px max(16px,env(safe-area-inset-right,0px)) 10px max(16px,env(safe-area-inset-left,0px));border-bottom:1px solid var(--hair);background:var(--bg);z-index:5}
+#top img{height:24px;width:auto;display:block}
+.tb{all:unset;cursor:pointer;font-family:var(--mono);font-size:11px;letter-spacing:.08em;text-transform:uppercase;padding:6px 11px;border:1px solid var(--hair);color:var(--mute);white-space:nowrap}
+.tb:hover,.tb.on{color:var(--fg);border-color:rgba(255,255,255,.5)}
+
+/* stage */
+#stage{position:relative;flex:1;min-height:0;overflow:hidden;background:var(--night)}
+#cv{position:absolute;left:0;top:0;touch-action:none;image-rendering:pixelated;image-rendering:crisp-edges;display:block;cursor:pointer}
+#fade{position:absolute;inset:0;background:var(--bg);opacity:0;pointer-events:none;transition:opacity .2s linear;z-index:8}
+#fade.on{opacity:1}
+#hud{position:absolute;inset:0;pointer-events:none;z-index:3;font-family:var(--pix)}
+#hud>*{pointer-events:auto}
+#night{position:absolute;left:14px;top:12px;font-size:15px;color:var(--snow);text-shadow:0 2px 0 var(--bg);pointer-events:none}
+#hint{position:absolute;left:14px;top:100px;font-size:14px;color:var(--mute);text-shadow:0 2px 0 var(--bg);pointer-events:none}
+#prompt{all:unset;cursor:pointer;position:absolute;left:50%;bottom:14px;transform:translateX(-50%);background:var(--bg);color:var(--fg);border:2px solid var(--snow);padding:9px 16px;font-size:17px;white-space:nowrap;max-width:92%;overflow:hidden;text-overflow:ellipsis;pointer-events:none;cursor:default}
+#prompt.go{border-color:var(--green);color:var(--green)}
+#prompt.locked{border-color:var(--line);color:var(--mute);cursor:default;animation:none}
+#go{all:unset;cursor:pointer;position:absolute;left:14px;top:58px;background:var(--green);color:var(--bg);padding:8px 14px;font-size:15px;font-weight:700}
+#go:hover{background:#8bfc9a}
+
+#banner{position:absolute;left:50%;top:18%;transform:translateX(-50%);width:max-content;max-width:92%;text-align:center;font-family:var(--pix);pointer-events:none;z-index:3}
+#banner b{display:block;font-size:clamp(26px,5.4vw,46px);line-height:1.05;color:#fff;text-shadow:0 3px 0 var(--bg)}
+#banner span{display:block;margin-top:6px;font-size:16px;color:var(--gold);text-shadow:0 2px 0 var(--bg)}
+#banner.go{animation:ban 3.6s linear both}
+@keyframes ban{0%{opacity:0;transform:translate(-50%,8px)}9%{opacity:1;transform:translate(-50%,0)}82%{opacity:1}100%{opacity:0}}
+.dh2{display:flex;gap:12px;align-items:center}
+.port{width:44px;height:44px;flex:none;image-rendering:pixelated;border:2px solid var(--snow)}
+/* overlays */
+#ui{position:absolute;inset:0;z-index:4;pointer-events:none;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;padding:12px max(12px,env(safe-area-inset-right,0px)) 14px max(12px,env(safe-area-inset-left,0px))}
+#ui.center{justify-content:center}
+#ui.dim{background:rgba(5,8,15,.72);pointer-events:auto}
+#ui>*{pointer-events:auto}
+.dlg,.panel{width:min(760px,100%);background:var(--panel);border:2px solid var(--snow);padding:16px 18px;display:flex;flex-direction:column;gap:12px;max-height:100%;overflow:auto;animation:rise .25s var(--ease) both}
+.dlg{max-height:64%}
+.who{font-family:var(--pix);font-size:15px;color:var(--green);letter-spacing:.02em}
+.say{margin:0;font-size:17px;color:var(--fg);text-wrap:pretty}
+.say em{font-style:normal;color:var(--gold)}
+.opts{display:flex;flex-direction:column;gap:6px}
+.opt{all:unset;cursor:pointer;display:flex;gap:12px;align-items:baseline;padding:9px 12px;background:rgba(255,255,255,.05);border:1px solid var(--line);font-size:15.5px;color:var(--soft)}
+.opt:hover{border-color:var(--green);color:var(--fg);background:rgba(95,250,116,.07)}
+.opt b{font-family:var(--pix);color:var(--green);font-weight:700;flex:none}
+.lnk{all:unset;cursor:pointer;font-family:var(--mono);font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:var(--mute)}
+.lnk:hover{color:var(--fg)}
+.item{border-top:1px dashed var(--line);padding-top:12px;display:flex;flex-direction:column;gap:6px}
+.fmt{font-family:var(--mono);font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:var(--gold)}
+.item h3,.panel h3{margin:0;font-size:17px;font-weight:600;line-height:1.3;text-wrap:balance}
+.item p{margin:0;font-size:14px;color:var(--mute)}
+h1,h2{font-family:var(--pix);font-weight:700;margin:0;line-height:1;text-wrap:balance}
+h1{font-size:clamp(34px,7vw,64px)}
+h1 span{color:var(--green)}
+h2{font-size:clamp(26px,5vw,40px)}
+.lede{margin:0;font-size:17px;color:var(--soft);max-width:56ch;text-wrap:pretty}
+.panel input{width:100%;background:var(--bg);color:var(--fg);border:1px solid rgba(255,255,255,.25);border-radius:0;padding:10px 12px;font:inherit}
+.panel label{display:flex;flex-direction:column;gap:6px;font-size:14px;color:var(--mute)}
+.box{border-top:1px dashed var(--line);padding-top:14px;display:flex;flex-direction:column;gap:10px}
+.lights{display:flex;gap:5px;flex-wrap:wrap}
+.lights i{width:14px;height:14px;background:var(--bg);box-shadow:inset 0 0 0 1px var(--line)}
+.lights i.on{background:var(--gold);box-shadow:none}
+.gitlog{font-family:var(--mono);font-size:12px;line-height:1.7;color:var(--mute);overflow-wrap:anywhere}
+.gitlog b{color:var(--gold);font-weight:400}
+.sat{display:flex;flex-direction:column;gap:10px}
+.sat a{display:block;text-decoration:none;color:var(--fg);border:1px solid var(--line);padding:10px 12px}
+.sat a:hover{border-color:var(--green)}
+.sat a span{display:block}
+#toasts{position:fixed;left:50%;top:64px;transform:translateX(-50%);z-index:50;display:flex;flex-direction:column;gap:8px;align-items:center;pointer-events:none;width:max-content;max-width:92vw}
+.toast{background:var(--gold);color:var(--bg);font-family:var(--pix);font-size:16px;padding:8px 14px;animation:rise .25s var(--ease) both}
+.toast.n{background:var(--bg);color:var(--fg);border:2px solid var(--snow)}
+
+/* prototype drawer */
+#drawer{position:fixed;top:0;right:0;bottom:0;width:min(440px,100vw);background:var(--bg);border-left:1px solid var(--hair);transform:translateX(105%);transition:transform .3s var(--ease);z-index:40;display:flex;flex-direction:column}
+#drawer.on{transform:none}
+#drawer .dh{display:flex;gap:8px;align-items:center;justify-content:space-between;padding:14px 16px;border-bottom:1px solid var(--hair);flex-wrap:wrap}
+#drawer .db{padding:18px 16px;overflow:auto;display:flex;flex-direction:column;gap:14px;flex:1}
+.demo{display:flex;flex-direction:column;gap:14px}
+.demo label{display:flex;flex-direction:column;gap:6px;font-size:14px;color:var(--mute)}
+.demo select,.demo button{background:#11151F;color:var(--fg);border:1px solid rgba(255,255,255,.22);border-radius:0;padding:9px 10px;font:inherit;font-size:14px}
+.logbox{display:flex;flex-direction:column;gap:10px}
+.log{display:flex;gap:12px;font-size:13px;color:var(--mute);min-width:0;border-bottom:1px solid #1F2430;padding-bottom:10px}
+.log time{font-family:var(--mono);color:var(--fg);white-space:nowrap;font-size:12px}
+.log span{min-width:0;overflow-wrap:anywhere}
+.log code,.rules code{font-family:var(--mono);font-size:12px;color:var(--green)}
+.rules{display:flex;flex-direction:column}
+.rules div{border-top:1px solid var(--hair);padding:14px 0}
+.rules h3{margin:0 0 4px;font-size:15px;font-weight:600}
+.rules p{margin:0;color:var(--mute);font-size:14px}
+@media(prefers-reduced-motion:reduce){*{animation-duration:.01ms!important;animation-delay:0s!important;transition:none!important}}
+
+/* journey panel: an editor-style log. It is the one place for words: what to do next, and what has happened. */
+#main{flex:1;min-height:0;display:flex;position:relative}
+#side{display:none;flex:0 0 clamp(300px,38%,420px);width:clamp(300px,38%,420px);flex-direction:column;background:#080B1A;border-left:1px solid var(--hair);font-family:var(--mono);font-size:14px;line-height:1.6;z-index:9}
+body.side-open #side{display:flex}
+body.side-open #nowbar{display:none}
+.sh{display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid var(--hair);background:var(--bg);padding-right:14px;color:var(--mute);font-size:12px}
+.sh .tab{padding:9px 16px;color:var(--fg);background:#080B1A;border-right:1px solid var(--hair);border-top:2px solid var(--green)}
+.sf{border-bottom:1px solid var(--hair);background:#0C1128;padding:14px 16px 14px;display:flex;flex-direction:column;gap:8px}
+.sf .lbl{font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--green)}
+.sf .nx{color:var(--fg);font-size:17px;line-height:1.4}
+.sf .nx::after{content:"";display:inline-block;width:8px;height:17px;margin-left:5px;vertical-align:-3px;background:var(--green);animation:blink 1.1s steps(1) infinite}
+.sf .sur{display:flex;gap:6px;align-items:center;color:var(--mute);font-size:12.5px;flex-wrap:wrap}
+.sf .sur i{width:11px;height:11px;box-shadow:inset 0 0 0 1px var(--mute)}
+.sf .sur i.on{background:var(--gold);box-shadow:none}
+.sf .sur span{margin-left:4px}
+.sb{flex:1;min-height:0;overflow-y:auto;position:relative;padding:12px 14px 18px 0;counter-reset:ln;scrollbar-width:thin;scrollbar-color:var(--line) transparent}
+.ln{all:unset;box-sizing:border-box;display:grid;grid-template-columns:34px 1fr;width:100%;counter-increment:ln;color:var(--soft);overflow-wrap:anywhere}
+.ln::before{content:counter(ln);text-align:right;padding-right:12px;color:rgba(255,255,255,.22);font-size:12px}
+.ln.c{color:#9AA6D6}
+.ln.k{padding:2px 0}
+.ln.k>span{padding-left:22px}
+.ln .kw{color:#7FDCF7}
+.ln .kw::after{content:":"}
+.ln .str{color:var(--gold)}
+.ln a{color:var(--green)}
+.ln.hd{margin-top:10px;padding:3px 0;color:var(--fg)}
+.ln.hd b{font-weight:400;color:#DF8BFF;margin-right:4px}
+.ln.hd i{font-style:normal;float:right;margin-left:8px;color:var(--mute);font-size:12.5px}
+.ln.hd.lit i{color:var(--green)}.ln.hd.open i{color:var(--gold)}
+.ln.hd.lock{color:rgba(255,255,255,.45);margin-top:2px}.ln.hd.lock b{color:inherit}
+button.ln.hd{cursor:pointer}
+button.ln.hd:hover,.ln.hd.cur{background:rgba(95,250,116,.1)}
+.ln.hd.cur{box-shadow:inset 3px 0 0 var(--green)}
+button.ln:focus-visible{outline:1px solid var(--fg);outline-offset:-1px}
+#nowbar{all:unset;box-sizing:border-box;cursor:pointer;position:absolute;left:0;right:0;top:0;z-index:6;background:rgba(5,8,15,.88);border-bottom:1px solid var(--hair);padding:10px 16px;font-family:var(--mono);font-size:14px;line-height:1.4;color:var(--fg)}
+#nowbar::before{content:"> ";color:var(--green)}
+@keyframes blink{50%{opacity:0}}
+@media(max-width:719px){#side{position:absolute;right:0;top:0;bottom:0;width:min(380px,92vw);box-shadow:-12px 0 0 rgba(5,8,15,.55)}}
+.ntc{margin:0;font-family:var(--mono);font-size:12.5px;line-height:1.5;color:#B9C2E8;border-left:2px solid var(--gold);padding-left:10px}
+.sf .claim{font-size:13px;color:var(--soft)}.sf .claim a{color:var(--green)}
+.how{margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:8px;counter-reset:hw;max-width:58ch}
+.how li{display:grid;grid-template-columns:26px 1fr;font-size:15px;line-height:1.45;color:var(--soft);counter-increment:hw}
+.how li::before{content:counter(hw);font-family:var(--pix);font-size:18px;line-height:1.2;color:var(--green)}
+.save{margin:0;font-size:14px;color:var(--mute)}
+@media(max-width:480px){.panel .lede{font-size:15px;line-height:1.45}.how{gap:6px}.how li{font-size:14px;line-height:1.4}.panel h1{font-size:32px}}
+kbd{font-family:var(--mono);font-size:12px;border:1px solid var(--hair);padding:1px 5px;color:var(--fg)}
+.welcome{margin:0;font-family:var(--pix);font-size:20px;color:var(--gold)}
+.welcome .lnk{margin-left:10px;vertical-align:2px}
+
+/* ---- v24: one action key, a bottom bar, press-to-continue moments, the log as an inventory ---- */
+#cv:focus{outline:none}
+#hud{pointer-events:none}
+#hud>#prog{pointer-events:none}
+#prog{position:absolute;left:12px;top:10px;display:flex;flex-wrap:wrap;gap:4px 14px;align-items:center;font-family:var(--pix);font-size:15px;color:var(--snow);text-shadow:0 2px 0 var(--bg);max-width:calc(100% - 24px)}
+#prog .pips{display:flex;gap:3px}
+#prog .pips i{width:9px;height:9px;background:rgba(5,8,15,.6);box-shadow:inset 0 0 0 1px rgba(220,230,245,.5)}
+#prog .pips i.now{box-shadow:inset 0 0 0 2px var(--green)}
+#prog .pips i.on{background:var(--gold);box-shadow:none}
+#prog .pz{display:flex;gap:10px}
+#prog .pz span{display:flex;gap:4px;align-items:center;font-size:13px;color:var(--mute)}
+#prog .pz img{width:18px;height:18px;image-rendering:pixelated}
+#prog .pz .on{color:var(--gold)}
+#bar{position:absolute;left:0;right:0;bottom:0;display:flex;gap:14px;align-items:stretch;background:rgba(5,8,15,.94);border-top:2px solid var(--line);padding:10px max(12px,env(safe-area-inset-right,0px)) max(10px,env(safe-area-inset-bottom,0px)) max(12px,env(safe-area-inset-left,0px));font-family:var(--mono)}
+#msgs{flex:1;min-width:0;display:flex;flex-direction:column;justify-content:flex-end;font-size:13px;line-height:1.5;color:rgba(255,255,255,.45)}
+#msgs div{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#msgs div:last-child{color:var(--green)}
+#msgs div:last-child::before{content:"> "}
+#keys{display:flex;flex-direction:column;justify-content:center;gap:5px;font-size:11px;letter-spacing:.04em;color:var(--mute);white-space:nowrap}
+#keys span{display:flex;gap:5px;align-items:center}
+kbd.hit{background:var(--green);color:var(--bg);border-color:var(--green)}
+#actBtn{all:unset;box-sizing:border-box;cursor:pointer;display:flex;gap:9px;align-items:center;justify-content:center;min-width:200px;max-width:46%;padding:10px 16px;background:var(--green);color:var(--bg);font-family:var(--sans);font-weight:600;font-size:15px;text-align:center}
+#actBtn:hover{background:#8bfc9a}
+#actBtn:focus-visible{outline:2px solid var(--fg);outline-offset:2px}
+#actBtn[disabled]{background:none;box-shadow:inset 0 0 0 1px var(--hair);color:var(--mute);cursor:default}
+#actBtn kbd,.btn kbd{border-color:rgba(5,8,15,.45);color:inherit;margin-left:4px}
+.btn.ghost kbd{border-color:var(--hair)}
+#stage.hasbar #ui{padding-bottom:calc(var(--bar,84px) + 10px)}
+#ui.scene{justify-content:space-between;padding-top:42px}
+@media(pointer:coarse),(max-width:719px){#keys,.kh{display:none}#bar{flex-direction:column;gap:6px}#actBtn{max-width:none;min-height:46px}#msgs div:not(:last-child){display:none}#ui.scene{padding-top:62px}}
+/* characters: a spotlight, a name and what they hold in the vote, and their own speech bubble */
+.bubble{position:relative;width:min(640px,100%);background:var(--paper);color:var(--ink);padding:13px 16px 14px;display:flex;flex-direction:column;gap:7px;font-size:17px;line-height:1.45;box-shadow:0 4px 0 rgba(5,8,15,.55);animation:rise .25s var(--ease) both}
+.bubble::after{content:"";position:absolute;left:var(--tail,70%);bottom:-14px;border-left:10px solid transparent;border-right:10px solid transparent;border-top:14px solid var(--paper)}
+.bubble p{margin:0}
+.bubble em{font-style:normal;font-weight:600;color:#0d6b2a}
+.bubble .whoz{font-family:var(--pix);font-size:17px;color:#3b2f8f}
+.bubble .whoz i{font-style:normal;font-family:var(--mono);font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:#6b6558;margin-left:8px}
+.bubble .ntc{color:#5b5566;border-left-color:#b98a1d}
+.bubble .sm{font-size:14px;color:#6b6558}
+.choices{width:min(640px,100%);display:flex;flex-direction:column;gap:8px;background:rgba(5,8,15,.86);border:1px solid var(--line);padding:10px 12px 12px}
+@media(max-height:780px),(max-width:480px){.bubble{font-size:15px;padding:10px 12px 11px;gap:5px}.bubble .ntc{font-size:11.5px}.bubble .whoz{font-size:15px}.choices{padding:8px 10px 10px;gap:6px}.choices .opts{gap:4px}.choices .opt{padding:7px 10px;font-size:14px}}
+/* press-to-continue moments in the middle of the screen */
+.get{width:min(520px,100%);background:var(--panel);border:2px solid var(--gold);padding:22px 20px;display:flex;flex-direction:column;gap:10px;align-items:center;text-align:center;max-height:100%;overflow:auto;animation:pop .3s var(--ease) both}
+.get .gi{width:96px;height:96px;image-rendering:pixelated;animation:bobi 1.2s ease-in-out infinite}
+.get h2{font-size:clamp(22px,4vw,30px);line-height:1.15}
+.get .say{margin:0;font-size:18px}
+.get .say em{font-style:normal;color:var(--gold)}
+.get .lede{font-size:15px}
+.get .row{justify-content:center}
+@keyframes pop{from{opacity:0;transform:scale(.9)}to{opacity:1;transform:none}}
+@keyframes bobi{50%{transform:translateY(-5px)}}
+#flash{position:absolute;inset:0;background:var(--gold);opacity:0;pointer-events:none;z-index:2}
+#flash.go{animation:fl .9s ease-out}
+@keyframes fl{0%{opacity:.5}100%{opacity:0}}
+#banner{top:28%}
+#banner b{font-size:clamp(34px,7vw,68px);color:var(--gold)}
+#banner span{font-size:20px}
+/* the story, told once, like a short film */
+#ui.reel-on{background:rgba(5,8,15,.6);pointer-events:auto;justify-content:center;align-items:center}
+#ui.reel-on::before,#ui.reel-on::after{content:"";position:absolute;left:0;right:0;height:10%;background:var(--bg)}
+#ui.reel-on::before{top:0}
+#ui.reel-on::after{bottom:0}
+.reel{position:relative;z-index:1;width:min(720px,100%);display:flex;flex-direction:column;gap:14px;align-items:flex-start}
+.reel .tc{font-family:var(--mono);font-size:12px;letter-spacing:.14em;color:#F85149}
+.reel h2{font-size:clamp(32px,7vw,64px);animation:rise .4s var(--ease) both}
+.reel p{margin:0;font-size:clamp(17px,2.4vw,22px);line-height:1.4;color:var(--soft);max-width:44ch;animation:rise .4s .12s var(--ease) both}
+.reel .dots{display:flex;gap:6px}
+.reel .dots i{width:34px;height:4px;background:rgba(255,255,255,.25)}
+.reel .dots i.done{background:var(--fg)}
+.reel .dots i.on{background:var(--green)}
+.prizes{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.prizes div{border:1px solid var(--line);padding:10px;display:flex;flex-direction:column;gap:2px;background:rgba(5,8,15,.45)}
+.prizes img{width:40px;height:40px;image-rendering:pixelated}
+.prizes b{font-family:var(--pix);font-size:16px;color:var(--gold)}
+.prizes span{font-size:13px;color:var(--soft)}
+/* the log: an inventory you open when you want it */
+#side{position:absolute;right:0;top:0;bottom:0;width:min(440px,100%);flex:none;box-shadow:-14px 0 0 rgba(5,8,15,.6);font-family:var(--sans);font-size:15px;line-height:1.5}
+.sh{gap:10px;padding-right:10px}
+.sh #sideSt{margin-left:auto}
+.sb.lg{counter-reset:none;padding:16px 16px 22px;display:flex;flex-direction:column;gap:20px}
+.lg section{display:flex;flex-direction:column}
+.lg h3{margin:0 0 8px;font-family:var(--mono);font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--green);font-weight:400}
+.lg .rw{display:flex;gap:10px;align-items:center;padding:7px 0;border-top:1px solid var(--hair);white-space:normal}
+.lg .rw span{flex:1}
+.lg .rw img{width:32px;height:32px;image-rendering:pixelated}
+.lg .rw.off{color:var(--mute)}
+.lg .rw .btn{font-size:13px;padding:7px 14px}
+.lg .chips{display:flex;flex-wrap:wrap;gap:6px}
+.lg .chips span{border:1px solid var(--hair);padding:3px 9px;font-size:13px}
+.lg details,.lg .lockrow{border-top:1px solid var(--hair)}
+.lg summary{cursor:pointer;padding:10px 0;display:flex;gap:10px;align-items:baseline;list-style:none}
+.lg summary::-webkit-details-marker{display:none}
+.lg summary b,.lg .lockrow b{font-family:var(--mono);font-weight:400;color:#DF8BFF}
+.lg summary i,.lg .lockrow i{margin-left:auto;font-style:normal;font-family:var(--mono);font-size:12.5px;color:var(--green)}
+.lg summary::after{content:"+";font-family:var(--mono);color:var(--mute);width:10px;text-align:center}
+.lg details[open] summary::after{content:"-"}
+.lg .nd{padding:0 0 14px;display:flex;flex-direction:column;gap:8px;font-size:14px;color:var(--soft)}
+.lg .nd .k{display:block;font-family:var(--mono);font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:#7FDCF7}
+.lg .nd a{color:var(--green)}
+.lg .lockrow{display:flex;gap:10px;padding:8px 0;color:rgba(255,255,255,.45)}
+.lg .lockrow b,.lg .lockrow i{color:inherit}
+/* first screens: headlines in the plain typeface so they read at a glance; the pixel face stays for the game itself */
+.reel h2,.panel h1{font-family:var(--sans);font-weight:800;letter-spacing:-.02em;line-height:1.05}
+.reel h2{font-size:clamp(34px,6.4vw,60px)}
+.panel h1{font-size:clamp(32px,6vw,56px)}
+.prizes b{font-family:var(--sans);font-weight:600;font-size:15px;line-height:1.3}
+.welcome{font-family:var(--sans);font-weight:600;font-size:18px}
+.code{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center;justify-content:center;font-size:13px;color:var(--mute)}
+.code code{font-family:var(--mono);font-size:16px;letter-spacing:.06em;color:var(--gold);border:1px dashed var(--gold);padding:4px 10px;user-select:all}
+.code span{white-space:nowrap}
+.lg .code{justify-content:flex-start;margin-top:4px}
+.lg .code code{font-size:14px}
+.chk{display:flex;gap:9px;align-items:flex-start;text-align:left;font-size:14px;line-height:1.4;color:var(--soft);cursor:pointer;max-width:44ch}
+.chk input{flex:none;width:18px;height:18px;margin:1px 0 0;accent-color:var(--green)}
+.lg .chk{margin-top:6px}
+/* full-screen moments with a small close button */
+.xbtn{all:unset;cursor:pointer;position:absolute;right:10px;top:8px;width:30px;height:30px;display:grid;place-items:center;font-size:24px;line-height:1;color:var(--mute)}
+.xbtn:hover{color:var(--fg)}
+.xbtn:focus-visible{outline:2px solid var(--fg)}
+#ui.takeover{background:var(--bg);pointer-events:auto;justify-content:center;align-items:center;z-index:7;padding:24px}
+.bm{position:static;display:flex;flex-direction:column;gap:14px;align-items:center;text-align:center;max-width:640px}
+#ui.takeover .xbtn{right:16px;top:14px;font-size:30px;width:40px;height:40px}
+.bm .gi{width:112px;height:112px;image-rendering:pixelated}
+.bm h1{font-family:var(--sans);font-weight:800;letter-spacing:-.02em;font-size:clamp(36px,8vw,72px);line-height:1.02}
+.bm p{margin:0;font-size:clamp(17px,2.4vw,22px);line-height:1.4;color:var(--soft);max-width:36ch}
+.bm .bmk{color:var(--fg);font-size:clamp(18px,3vw,26px)}
+.bm .bmk kbd{font-size:.8em;padding:4px 10px;border-color:var(--green);color:var(--green)}
+.panel.terms{position:relative;max-height:100%;width:min(760px,100%)}
+.terms h2{font-family:var(--sans);font-weight:800;font-size:26px}
+.terms .tbody{overflow:auto;min-height:0;display:flex;flex-direction:column;gap:8px;padding-right:6px;font-size:14px;line-height:1.5;color:var(--soft)}
+.terms .tbody h3{margin:8px 0 0;font-size:15px;color:var(--fg)}
+.terms .tbody p{margin:0}
+.code span:last-child{font-size:12px}
+.tlnk{font-family:var(--mono);font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:var(--mute)}
+.note .tlnk{font-family:inherit;font-size:inherit;letter-spacing:0;text-transform:none;color:var(--green)}
+.bubble .thm{font-family:var(--mono);font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:#6b6558}
+.lg summary small{font-family:var(--mono);font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--mute);margin-left:6px}
+#banner span{max-width:30ch;margin:0 auto}
+.bubble .cp{font-weight:600;color:#3b2f8f}
+#prog .pz{flex-basis:100%;gap:8px;flex-wrap:wrap}
+#prog .pz span{background:rgba(5,8,15,.82);border:1px solid var(--line);padding:5px 10px 5px 6px;gap:8px;font-size:13px;text-shadow:none}
+#prog .pz img{width:28px;height:28px}
+#prog .pz b{font-family:var(--pix);font-weight:700;font-size:17px;color:var(--fg);line-height:1}
+#prog .pz em{font-style:normal;font-family:var(--mono);font-size:10.5px;letter-spacing:.06em;text-transform:uppercase;color:var(--mute)}
+#prog .pz .on{border-color:var(--gold)}
+#prog .pz .on b{color:var(--gold)}
+#prog .pz .off{opacity:.55}
+#prog .pz .tx{display:flex;flex-direction:column;gap:2px}
+#ui.scene{padding-top:calc(var(--prog,84px) + 18px)}
+@media(pointer:coarse),(max-width:719px){#prog .pz{gap:5px}#prog .pz span{padding:4px 7px 4px 4px;gap:5px}#prog .pz img{width:22px;height:22px}#prog .pz b{font-size:15px}#prog .pz em{font-size:9.5px;letter-spacing:.03em}#ui.scene{padding-top:calc(var(--prog,96px) + 14px)}}
+#rt{font-family:var(--mono);font-size:11px;letter-spacing:.06em;color:var(--mute);margin-right:auto;margin-left:6px;text-decoration:none}
+#rt:hover{color:var(--fg)}
+@media(max-width:719px){#rt{display:none}}
+.foot{margin:0;font-size:12.5px;color:var(--mute)}
+.foot a{color:var(--green)}
+.panel.fin{gap:14px}
+.fin h2{font-family:var(--sans);font-weight:800;font-size:clamp(26px,5vw,40px);letter-spacing:-.02em}
+.fin form{display:flex;flex-direction:column;gap:10px}
+.fnav{justify-content:space-between;border-top:1px dashed var(--line);padding-top:12px}
+.fnav .dots{display:flex;gap:5px;margin:0 auto}
+.fnav .dots i{width:22px;height:4px;background:rgba(255,255,255,.25)}
+.fnav .dots i.done{background:var(--fg)}
+.fnav .dots i.on{background:var(--green)}
+.gitlog b{color:var(--gold);font-weight:400}
+/* numbers and headlines in the plain face: in the pixel face a 3 reads as an 8 at small sizes */
+#prog{font-family:var(--sans);font-weight:600;font-size:14px}
+#prog .pz b{font-family:var(--sans);font-weight:800;font-size:16px}
+.get h2,#banner b{font-family:var(--sans);font-weight:800;letter-spacing:-.01em}
+#banner span{font-family:var(--sans);font-weight:600}
+@media(pointer:coarse){.lnk{padding:10px 6px}.xbtn{width:44px;height:44px}}
+#home{display:block;line-height:0}
+#home:focus-visible{outline:2px solid var(--fg);outline-offset:3px}
+
+/* v39: presents under the stockings, pictures in pop-ups, the vote, the last screen */
+#prog .gf{flex-basis:100%;display:flex;flex-wrap:wrap;gap:4px;align-items:center}
+#prog .gf img{width:26px;height:26px;padding:3px;image-rendering:pixelated;background:rgba(5,8,15,.82);border:1px solid var(--gold)}
+#prog .gf img.no{border-color:var(--line);opacity:.4}
+@media(pointer:coarse),(max-width:719px){#prog .gf{gap:3px}#prog .gf img{width:21px;height:21px;padding:2px}}
+.lg .chips span{display:inline-flex;align-items:center;gap:6px}
+.lg .chips img{width:20px;height:20px;image-rendering:pixelated}
+.get .got{display:flex;gap:10px;align-items:center;justify-content:center;font-size:16px}
+.get .got img{width:44px;height:44px;image-rendering:pixelated;background:rgba(5,8,15,.6);border:1px solid var(--line);padding:4px}
+.get .lights{justify-content:center}
+.lights.vote{gap:6px;margin:4px 0}
+.lights.vote i{width:18px;height:18px;animation:vin .35s var(--ease) both}
+@keyframes vin{from{background:var(--bg);box-shadow:inset 0 0 0 1px var(--line);transform:scale(.6)}to{background:var(--gold);box-shadow:none;transform:none}}
+.bubble .vres{animation:vfade .5s ease both}
+@keyframes vfade{from{opacity:0}to{opacity:1}}
+@media(prefers-reduced-motion:reduce){.lights.vote i,.bubble .vres{animation:none}}
+.fprize{display:flex;gap:14px;align-items:center;border:2px solid var(--gold);padding:14px 16px;background:rgba(5,8,15,.45)}
+.fprize img{width:64px;height:64px;flex:none;image-rendering:pixelated}
+.fprize h3{margin:2px 0 4px;font-size:clamp(18px,3vw,24px);line-height:1.2}
+.fprize .note{margin:0}
+.fin .code{justify-content:flex-start}
+.panel label.chk{flex-direction:row;max-width:none;color:var(--soft)}
+</style>
+
+<div id="app">
+  <div id="top">
+    <a id="home" href="https://aiven.io" target="_blank" rel="noopener" aria-label="Aiven home"><img src="data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iNTk2IiBoZWlnaHQ9IjE5OSIgdmlld0JveD0iMCAwIDU5NiAxOTkiIGZpbGw9Im5vbmUiIHhtbG5zPSJodHRwOi8vd3d3LnczLm9yZy8yMDAwL3N2ZyI+CjxwYXRoIGQ9Ik0yNjQuNjcgNjkuOTMwMUMyNzAuMzQgNjkuOTMwMSAyNzUuMTIgNzAuNjQwMSAyNzkgNzIuMDYwMUMyODIuODggNzMuNDgwMSAyODUuOTcgNzUuNDcgMjg4LjI5IDc4LjAyMDFDMjkwLjYgODAuNTcwMSAyOTIuMjYgODMuNjcwMSAyOTMuMjYgODcuMzEwMUMyOTQuMjUgOTAuOTUwMSAyOTQuNzUgOTQuOTUwMSAyOTQuNzUgOTkuMzAwMVYxNDQuMjhDMjkyLjEgMTQ0Ljg0IDI4OC4xIDE0NS41MyAyODIuNzYgMTQ2LjM0QzI3Ny40MiAxNDcuMTQgMjcxLjM5IDE0Ny41NSAyNjQuNjcgMTQ3LjU1QzI2MC4yMiAxNDcuNTUgMjU2LjE2IDE0Ny4xMyAyNTIuNDcgMTQ2LjI3QzI0OC43OCAxNDUuNDIgMjQ1LjYzIDE0NC4wNSAyNDMuMDMgMTQyLjE2QzI0MC40MyAxNDAuMjcgMjM4LjM5IDEzNy44MSAyMzYuOTMgMTM0Ljc4QzIzNS40NiAxMzEuNzUgMjM0LjczIDEyOC4wMiAyMzQuNzMgMTIzLjU3QzIzNC43MyAxMTkuMTIgMjM1LjU2IDExNS43MiAyMzcuMjEgMTEyLjc5QzIzOC44NiAxMDkuODYgMjQxLjExIDEwNy40NyAyNDMuOTUgMTA1LjYyQzI0Ni43OSAxMDMuNzggMjUwLjA3IDEwMi40NSAyNTMuODEgMTAxLjY1QzI1Ny41NSAxMDAuODUgMjYxLjQ1IDEwMC40NSAyNjUuNTIgMTAwLjQ1QzI2Ny40MSAxMDAuNDUgMjY5LjQgMTAwLjU3IDI3MS40OCAxMDAuOEMyNzMuNTYgMTAxLjA0IDI3NS43OCAxMDEuNDQgMjc4LjE1IDEwMi4wMVY5OS4xNzAxQzI3OC4xNSA5Ny4xODAxIDI3Ny45MSA5NS4yOTAxIDI3Ny40NCA5My41MDAxQzI3Ni45NyA5MS43MDAxIDI3Ni4xNCA5MC4xMjAxIDI3NC45NiA4OC43NTAxQzI3My43OCA4Ny4zODAxIDI3Mi4yMiA4Ni4zMjAxIDI3MC4yOCA4NS41NjAxQzI2OC4zNCA4NC44MDAxIDI2NS45IDg0LjQyMDEgMjYyLjk3IDg0LjQyMDFDMjU5IDg0LjQyMDEgMjU1LjM1IDg0LjcwMDEgMjUyLjA1IDg1LjI3MDFDMjQ4Ljc0IDg1Ljg0IDI0Ni4wNCA4Ni41MDAxIDI0My45NiA4Ny4yNjAxTDI0MS44MyA3My4zNjAxQzI0NC4wMSA3Mi42MDAxIDI0Ny4xNyA3MS44NSAyNTEuMzQgNzEuMDlDMjU1LjUgNzAuMzMgMjU5Ljk1IDY5Ljk1MDEgMjY0LjY4IDY5Ljk1MDFMMjY0LjY3IDY5LjkzMDFaTTI2Ni4wOSAxMzMuOTFDMjcxLjM5IDEzMy45MSAyNzUuNCAxMzMuNjMgMjc4LjE1IDEzMy4wNlYxMTQuMDVDMjc3LjIgMTEzLjc2IDI3NS44MyAxMTMuNDggMjc0LjA0IDExMy4yQzI3Mi4yNCAxMTIuOTIgMjcwLjI2IDExMi43NyAyNjguMDggMTEyLjc3QzI2Ni4xOSAxMTIuNzcgMjY0LjI3IDExMi45MSAyNjIuMzQgMTEzLjJDMjYwLjQgMTEzLjQ4IDI1OC42NSAxMTQgMjU3LjA5IDExNC43NkMyNTUuNTMgMTE1LjUyIDI1NC4yOCAxMTYuNTggMjUzLjMzIDExNy45NUMyNTIuMzggMTE5LjMyIDI1MS45MSAxMjEuMDUgMjUxLjkxIDEyMy4xM0MyNTEuOTEgMTI3LjIgMjUzLjE5IDEzMC4wMSAyNTUuNzQgMTMxLjU3QzI1OC4yOSAxMzMuMTMgMjYxLjc1IDEzMy45MSAyNjYuMSAxMzMuOTFIMjY2LjA5WiIgZmlsbD0id2hpdGUiPjwvcGF0aD4KPHBhdGggZD0iTTMzMi4wNiA1MC4wNkMzMzIuMDYgNTMuMjggMzMxLjAyIDU1LjgzIDMyOC45NCA1Ny43MkMzMjYuODYgNTkuNjEgMzI0LjQgNjAuNTYgMzIxLjU2IDYwLjU2QzMxOC43MiA2MC41NiAzMTYuMTIgNTkuNjIgMzE0LjA0IDU3LjcyQzMxMS45NiA1NS44MyAzMTAuOTIgNTMuMjggMzEwLjkyIDUwLjA2QzMxMC45MiA0Ni44NCAzMTEuOTYgNDQuMTUgMzE0LjA0IDQyLjI2QzMxNi4xMiA0MC4zNyAzMTguNjMgMzkuNDIgMzIxLjU2IDM5LjQyQzMyNC40OSAzOS40MiAzMjYuODUgNDAuMzcgMzI4Ljk0IDQyLjI2QzMzMS4wMiA0NC4xNSAzMzIuMDYgNDYuNzUgMzMyLjA2IDUwLjA2Wk0zMzAuMjEgMTQ1Ljk3SDMxMy4wNFY3MS43N0gzMzAuMjFWMTQ1Ljk3WiIgZmlsbD0id2hpdGUiPjwvcGF0aD4KPHBhdGggZD0iTTM3MS4xOCAxNDUuOTdDMzY2LjQzIDEzNi4yMyAzNjEuNTYgMTI1LjA0IDM1Ni41OCAxMTIuNDJDMzUxLjU5IDk5Ljc5IDM0Ny4wNiA4Ni4yNCAzNDIuOTggNzEuNzdIMzYxLjI5QzM2Mi4zMyA3NS45MyAzNjMuNTQgODAuNCAzNjQuOTIgODUuMThDMzY2LjMgODkuOTYgMzY3Ljc3IDk0Ljc0IDM2OS4zNCA5OS41MUMzNzAuOTEgMTA0LjI5IDM3Mi41MiAxMDguOTIgMzc0LjE4IDExMy40MUMzNzUuODQgMTE3LjkxIDM3Ny4zOSAxMjEuOTUgMzc4LjgxIDEyNS41NEMzODAuMjMgMTIxLjk1IDM4MS43NSAxMTcuOTEgMzgzLjM3IDExMy40MUMzODQuOTggMTA4LjkyIDM4Ni41OCAxMDQuMjkgMzg4LjE0IDk5LjUxQzM4OS43MSA5NC43NCAzOTEuMiA4OS45NiAzOTIuNjMgODUuMThDMzk0LjA1IDgwLjQgMzk1LjI5IDc1Ljk0IDM5Ni4zMyA3MS43N0g0MTQuMDdDNDA5Ljk5IDg2LjI0IDQwNS40NSA5OS43OSA0MDAuNDcgMTEyLjQyQzM5NS40OCAxMjUuMDUgMzkwLjYyIDEzNi4yMyAzODUuODcgMTQ1Ljk3SDM3MS4xOUgzNzEuMThaIiBmaWxsPSJ3aGl0ZSI+PC9wYXRoPgo8cGF0aCBkPSJNNDE4LjAzIDEwOS4yM0M0MTguMDMgMTAyLjcgNDE5IDk2Ljk4MDEgNDIwLjk0IDkyLjA2MDFDNDIyLjg4IDg3LjE0MDEgNDI1LjQ2IDgzLjA1MDEgNDI4LjY3IDc5Ljc5MDFDNDMxLjg4IDc2LjUzMDEgNDM1LjU3IDc0LjA3MDEgNDM5Ljc0IDcyLjQxMDFDNDQzLjkgNzAuNzYwMSA0NDguMTYgNjkuOTMwMSA0NTIuNTEgNjkuOTMwMUM0NjIuNzIgNjkuOTMwMSA0NzAuNjkgNzMuMTAwMSA0NzYuNDIgNzkuNDQwMUM0ODIuMTQgODUuNzgwMSA0ODUgOTUuMjQwMSA0ODUgMTA3LjgxQzQ4NSAxMDguNzYgNDg0Ljk3IDEwOS44MiA0ODQuOTMgMTExQzQ4NC44OCAxMTIuMTggNDg0LjgxIDExMy4yNSA0ODQuNzIgMTE0LjE5SDQzNS43N0M0MzYuMjQgMTIwLjE1IDQzOC4zNSAxMjQuNzYgNDQyLjA4IDEyOC4wMkM0NDUuODEgMTMxLjI4IDQ1MS4yMyAxMzIuOTEgNDU4LjMyIDEzMi45MUM0NjIuNDggMTMyLjkxIDQ2Ni4yOSAxMzIuNTMgNDY5Ljc0IDEzMS43N0M0NzMuMTkgMTMxLjAyIDQ3NS45MSAxMzAuMjEgNDc3LjkgMTI5LjM2TDQ4MC4xNyAxNDMuNEM0NzkuMjIgMTQzLjg3IDQ3Ny45MiAxNDQuMzcgNDc2LjI3IDE0NC44OUM0NzQuNjEgMTQ1LjQxIDQ3Mi43MiAxNDUuODggNDcwLjU5IDE0Ni4zMUM0NjguNDYgMTQ2Ljc0IDQ2Ni4xNyAxNDcuMDkgNDYzLjcxIDE0Ny4zN0M0NjEuMjUgMTQ3LjY1IDQ1OC43NCAxNDcuOCA0NTYuMTkgMTQ3LjhDNDQ5LjY2IDE0Ny44IDQ0My45OSAxNDYuODMgNDM5LjE2IDE0NC44OUM0MzQuMzQgMTQyLjk1IDQzMC4zNyAxNDAuMjYgNDI3LjI0IDEzNi44QzQyNC4xMiAxMzMuMzUgNDIxLjggMTI5LjI4IDQyMC4yOSAxMjQuNkM0MTguNzggMTE5LjkyIDQxOC4wMiAxMTQuNzkgNDE4LjAyIDEwOS4yMUw0MTguMDMgMTA5LjIzWk00NjcuODMgMTAxLjU3QzQ2Ny44MyA5OS4yMTAxIDQ2Ny41IDk2Ljk2MDEgNDY2Ljg0IDk0LjgzMDFDNDY2LjE4IDkyLjcwMDEgNDY1LjIxIDkwLjg2MDEgNDYzLjkzIDg5LjMwMDFDNDYyLjY1IDg3Ljc0MDEgNDYxLjA5IDg2LjUxMDEgNDU5LjI1IDg1LjYxMDFDNDU3LjQxIDg0LjcxMDEgNDU1LjIxIDg0LjI2MDEgNDUyLjY1IDg0LjI2MDFDNDUwLjA5IDg0LjI2MDEgNDQ3LjY5IDg0Ljc2MDEgNDQ1LjcgODUuNzUwMUM0NDMuNzEgODYuNzQwMSA0NDIuMDMgODguMDQwMSA0NDAuNjYgODkuNjUwMUM0MzkuMjkgOTEuMjYwMSA0MzguMjIgOTMuMTAwMSA0MzcuNDcgOTUuMTgwMUM0MzYuNzEgOTcuMjYwMSA0MzYuMTkgOTkuMzkwMSA0MzUuOTEgMTAxLjU3SDQ2Ny44M1oiIGZpbGw9IndoaXRlIj48L3BhdGg+CjxwYXRoIGQ9Ik01MDAuMzIgNzQuMTgwMUM1MDMuNjMgNzMuMjQwMSA1MDcuOTMgNzIuMzQwMSA1MTMuMjMgNzEuNDgwMUM1MTguNTIgNzAuNjMwMSA1MjQuMzkgNzAuMjAwMSA1MzAuODIgNzAuMjAwMUM1MzYuODcgNzAuMjAwMSA1NDEuOTMgNzEuMDMwMSA1NDYgNzIuNjgwMUM1NTAuMDcgNzQuMzQwMSA1NTMuMzEgNzYuNjUwMSA1NTUuNzIgNzkuNjMwMUM1NTguMTMgODIuNjEwMSA1NTkuODMgODYuMjEwMSA1NjAuODMgOTAuNDEwMUM1NjEuODIgOTQuNjIwMSA1NjIuMzIgOTkuMjMwMSA1NjIuMzIgMTA0LjI0VjE0NS45NUg1NDUuMTVWMTA2LjkzQzU0NS4xNSAxMDIuOTYgNTQ0Ljg5IDk5LjU4MDEgNTQ0LjM3IDk2Ljc5MDFDNTQzLjg1IDk0LjAwMDEgNTQzIDkxLjczMDEgNTQxLjgxIDg5Ljk4MDFDNTQwLjYzIDg4LjIzMDEgNTM5LjAyIDg2Ljk1MDEgNTM2Ljk5IDg2LjE1MDFDNTM0Ljk1IDg1LjM1MDEgNTMyLjQ3IDg0Ljk0MDEgNTI5LjU0IDg0Ljk0MDFDNTI3LjM2IDg0Ljk0MDEgNTI1LjA5IDg1LjA4MDEgNTIyLjczIDg1LjM2MDFDNTIwLjM2IDg1LjY0MDEgNTE4LjYyIDg1Ljg4MDEgNTE3LjQ4IDg2LjA3MDFWMTQ1Ljk0SDUwMC4zMVY3NC4xNTAxTDUwMC4zMiA3NC4xODAxWiIgZmlsbD0id2hpdGUiPjwvcGF0aD4KPHBhdGggZD0iTTE1Ny4wOCAxMjEuOTJDMTU5Ljg3IDEyMS45MiAxNjIuNTcgMTIyLjQyIDE2NS4xMSAxMjMuMzVDMTY5LjA5IDExOC43NSAxNzEuMjQgMTEzLjcxIDE3MS4yNCAxMDguNTRDMTcxLjI0IDEwMC4wMSAxNjUuNDggOTEuODAwMSAxNTUuMDMgODUuNDIwMUMxNDMuODQgNzguNTgwMSAxMjguODggNzQuODIwMSAxMTIuODkgNzQuODIwMUM5Ni45IDc0LjgyMDEgODEuOTQgNzguNTkwMSA3MC43NSA4NS40MjAxQzYwLjMgOTEuODEwMSA1NC41NCAxMDAuMDEgNTQuNTQgMTA4LjU0QzU0LjU0IDExMy43MSA1Ni42OCAxMTguNzUgNjAuNjcgMTIzLjM1QzYzLjIxIDEyMi40MyA2NS45MSAxMjEuOTIgNjguNyAxMjEuOTJDNzQuOTggMTIxLjkyIDgwLjg4IDEyNC4zNiA4NS4zNCAxMjguODFDODguNDEgMTMxLjg5IDkwLjUyIDEzNS43MyA5MS41MyAxMzkuODdDOTguMjUgMTQxLjQzIDEwNS40NSAxNDIuMjggMTEyLjg5IDE0Mi4yOEMxMjAuMzMgMTQyLjI4IDEyNy41MyAxNDEuNDMgMTM0LjI1IDEzOS44N0MxMzUuMjYgMTM1LjczIDEzNy4zNyAxMzEuODkgMTQwLjQ0IDEyOC44MUMxNDQuOSAxMjQuMzYgMTUwLjgxIDEyMS45MiAxNTcuMDkgMTIxLjkySDE1Ny4wOFpNMTEyLjg4IDEwMi4zMUMxMDUuNjYgMTAyLjMxIDk5Ljc5IDk2LjQ0MDEgOTkuNzkgODkuMjIwMUgxMjUuOThDMTI1Ljk4IDk2LjQ0MDEgMTIwLjEgMTAyLjMxIDExMi44OSAxMDIuMzFIMTEyLjg4WiIgZmlsbD0id2hpdGUiPjwvcGF0aD4KPHBhdGggZD0iTTY3LjUzMDMgNzkuMjVDNjguNzkwMyA3OC40OCA3MC4xMTAzIDc3Ljc3IDcxLjQ1MDMgNzcuMDhMNzEuNDAwMyA3Ny4wNEM2OC4wOTAzIDc0LjU1IDY0LjIwMDMgNzMuMzUgNjAuMzUwMyA3My4zNUM1NC43NTAzIDczLjM1IDQ5LjIzMDMgNzUuODggNDUuNjIwMyA4MC42OUw0NC4wNzAzIDgyLjc1TDU0LjQ5MDMgOTAuNTlDNTcuNzIwMyA4Ni40MSA2Mi4xMDAzIDgyLjU4IDY3LjU0MDMgNzkuMjVINjcuNTMwM1oiIGZpbGw9IndoaXRlIj48L3BhdGg+CjxwYXRoIGQ9Ik01NC42MDAyIDEyNi42MkM1MS4xMTAyIDEyMi4xMyA0OC45NDAyIDExNy4yNCA0OC4yNTAyIDExMi4xM0M0OC4wOTAyIDExMC45NCA0Ny45OTAyIDEwOS43NCA0Ny45OTAyIDEwOC41M0M0Ny45OTAyIDEwMi41NiA0OS45ODAyIDk2LjgzIDUzLjczMDIgOTEuNkg1Mi4zODAyQzQyLjIyMDIgOTEuNiAzMy45NTAyIDk5Ljg1IDMzLjk1MDIgMTEwVjExMi41OEg0Ny42ODAyQzQ0LjEwMDIgMTE1LjU1IDQxLjc5MDIgMTE5LjY3IDQxLjE3MDIgMTI0LjNDNDAuNTIwMiAxMjkuMTggNDEuODAwMiAxMzQuMDIgNDQuNzkwMiAxMzcuOTNMNDUuOTQwMiAxMzkuNDNDNDYuOTkwMiAxMzUuNDQgNDkuMDUwMiAxMzEuNzggNTIuMDQwMiAxMjguNzlDNTIuODQwMiAxMjcuOTkgNTMuNzAwMiAxMjcuMjggNTQuNTkwMiAxMjYuNjFMNTQuNjAwMiAxMjYuNjJaIiBmaWxsPSJ3aGl0ZSI+PC9wYXRoPgo8cGF0aCBkPSJNMTcxLjI5IDkwLjU5TDE4MS43MSA4Mi43NUwxODAuMTYgODAuNjlDMTc2LjU1IDc1Ljg4IDE3MS4wMiA3My4zNSAxNjUuNDIgNzMuMzVDMTYxLjU3IDczLjM1IDE1Ny42OCA3NC41NSAxNTQuMzcgNzcuMDRMMTU0LjMyIDc3LjA4QzE1NS42NiA3Ny43OCAxNTYuOTggNzguNDggMTU4LjI0IDc5LjI1QzE2My42OCA4Mi41OCAxNjguMDYgODYuNDEgMTcxLjI5IDkwLjU5WiIgZmlsbD0id2hpdGUiPjwvcGF0aD4KPHBhdGggZD0iTTE5MS44MSAxMTAuMDFDMTkxLjgxIDk5Ljg2IDE4My41NCA5MS42MSAxNzMuMzggOTEuNjFIMTcyLjAzQzE3NS43OCA5Ni44NCAxNzcuNzcgMTAyLjU3IDE3Ny43NyAxMDguNTRDMTc3Ljc3IDEwOS43NSAxNzcuNjcgMTEwLjk1IDE3Ny41MSAxMTIuMTRDMTc2LjgyIDExNy4yNSAxNzQuNjUgMTIyLjE0IDE3MS4xNiAxMjYuNjNDMTcyLjA1IDEyNy4zIDE3Mi45MSAxMjguMDEgMTczLjcxIDEyOC44MUMxNzYuNyAxMzEuOCAxNzguNzYgMTM1LjQ2IDE3OS44MSAxMzkuNDVMMTgwLjk2IDEzNy45NUMxODMuOTUgMTM0LjA0IDE4NS4yMyAxMjkuMiAxODQuNTggMTI0LjMyQzE4My45NiAxMTkuNjkgMTgxLjY1IDExNS41NyAxNzguMDcgMTEyLjYxSDE5MS44VjExMC4wMkwxOTEuODEgMTEwLjAxWiIgZmlsbD0id2hpdGUiPjwvcGF0aD4KPHBhdGggZD0iTTkwLjcyMDMgNzAuNkMxMDAuODcgNzAuNiAxMDkuMTQgNjIuMzMgMTA5LjE0IDUyLjE4QzEwOS4xNCA0Mi4wMyAxMDAuODcgMzMuNzYgOTAuNzIwMyAzMy43NkM4MC41NzAzIDMzLjc2IDcyLjMwMDMgNDIuMDIgNzIuMzAwMyA1Mi4xOEM3Mi4zMDAzIDYyLjM0IDgwLjU2MDMgNzAuNiA5MC43MjAzIDcwLjZaTTkwLjcyMDMgNDIuMDhDOTAuNzIwMyA0Mi4wOCA5MC43ODAzIDQyLjA4IDkwLjgxMDMgNDIuMDhDODkuNTAwMyA0My4zNyA4OC42ODAzIDQ1LjE1IDg4LjY4MDMgNDcuMTRDODguNjgwMyA1MS4wNSA5MS44NTAzIDU0LjIyIDk1Ljc2MDMgNTQuMjJDOTcuNzUwMyA1NC4yMiA5OS41NDAzIDUzLjQgMTAwLjgyIDUyLjA4QzEwMC44MiA1Mi4xMSAxMDAuODIgNTIuMTQgMTAwLjgyIDUyLjE4QzEwMC44MiA1Ny43NiA5Ni4zMDAzIDYyLjI4IDkwLjcyMDMgNjIuMjhDODUuMTQwMyA2Mi4yOCA4MC42MjAzIDU3Ljc2IDgwLjYyMDMgNTIuMThDODAuNjIwMyA0Ni42IDg1LjE0MDMgNDIuMDggOTAuNzIwMyA0Mi4wOFoiIGZpbGw9IndoaXRlIj48L3BhdGg+CjxwYXRoIGQ9Ik0xMzUuMDQgNzAuNkMxNDUuMTkgNzAuNiAxNTMuNDYgNjIuMzMgMTUzLjQ2IDUyLjE4QzE1My40NiA0Mi4wMyAxNDUuMTkgMzMuNzYgMTM1LjA0IDMzLjc2QzEyNC44OSAzMy43NiAxMTYuNjIgNDIuMDIgMTE2LjYyIDUyLjE4QzExNi42MiA2Mi4zNCAxMjQuODggNzAuNiAxMzUuMDQgNzAuNlpNMTM1LjA0IDQyLjA4QzEzNS4wNCA0Mi4wOCAxMzUuMSA0Mi4wOCAxMzUuMTMgNDIuMDhDMTMzLjgyIDQzLjM3IDEzMyA0NS4xNSAxMzMgNDcuMTRDMTMzIDUxLjA1IDEzNi4xNyA1NC4yMiAxNDAuMDggNTQuMjJDMTQyLjA3IDU0LjIyIDE0My44NSA1My40IDE0NS4xNCA1Mi4wOEMxNDUuMTQgNTIuMTEgMTQ1LjE0IDUyLjE0IDE0NS4xNCA1Mi4xOEMxNDUuMTQgNTcuNzYgMTQwLjYyIDYyLjI4IDEzNS4wNCA2Mi4yOEMxMjkuNDYgNjIuMjggMTI0Ljk0IDU3Ljc2IDEyNC45NCA1Mi4xOEMxMjQuOTQgNDYuNiAxMjkuNDYgNDIuMDggMTM1LjA0IDQyLjA4WiIgZmlsbD0id2hpdGUiPjwvcGF0aD4KPHBhdGggZD0iTTY4LjY3MDMgMTI3LjAzQzU4LjUwMDMgMTI3LjAzIDUwLjI2MDMgMTM1LjI3IDUwLjI2MDMgMTQ1LjQ0QzUwLjI2MDMgMTU1LjYxIDU4LjUwMDMgMTYzLjg1IDY4LjY3MDMgMTYzLjg1QzcwLjgxMDMgMTYzLjg1IDcyLjg1MDMgMTYzLjQ3IDc0Ljc1MDMgMTYyLjhDNzQuNTcwMyAxNjIuNjQgNzQuNDAwMyAxNjIuNDggNzQuMjMwMyAxNjIuMzFDNjguODgwMyAxNTYuOTYgNjcuMDgwMyAxNTAuMSA3MC4yMDAzIDE0Ni45N0M3My4zMjAzIDE0My44NSA4MC4xOTAzIDE0NS42NSA4NS41NDAzIDE1MUM4NS43MTAzIDE1MS4xNyA4NS44NzAzIDE1MS4zNSA4Ni4wMzAzIDE1MS41M0M4Ni43MDAzIDE0OS42MiA4Ny4wODAzIDE0Ny41OCA4Ny4wODAzIDE0NS40NEM4Ny4wODAzIDEzNS4yNyA3OC44NDAzIDEyNy4wMyA2OC42NzAzIDEyNy4wM1oiIGZpbGw9IndoaXRlIj48L3BhdGg+CjxwYXRoIGQ9Ik0xNTcuMTEgMTI3LjAzQzE0Ni45NCAxMjcuMDMgMTM4LjcgMTM1LjI3IDEzOC43IDE0NS40NEMxMzguNyAxNDcuNTggMTM5LjA4IDE0OS42MiAxMzkuNzUgMTUxLjUzQzEzOS45MiAxNTEuMzUgMTQwLjA3IDE1MS4xOCAxNDAuMjUgMTUxQzE0NS42IDE0NS42NSAxNTIuNDYgMTQzLjg1IDE1NS41OSAxNDYuOTdDMTU4LjcxIDE1MC4wOSAxNTYuOTEgMTU2Ljk2IDE1MS41NiAxNjIuMzFDMTUxLjM5IDE2Mi40OCAxNTEuMjEgMTYyLjY0IDE1MS4wNCAxNjIuOEMxNTIuOTUgMTYzLjQ3IDE1NC45OSAxNjMuODUgMTU3LjEyIDE2My44NUMxNjcuMjkgMTYzLjg1IDE3NS41MyAxNTUuNjEgMTc1LjUzIDE0NS40NEMxNzUuNTMgMTM1LjI3IDE2Ny4yOSAxMjcuMDMgMTU3LjEyIDEyNy4wM0gxNTcuMTFaIiBmaWxsPSJ3aGl0ZSI+PC9wYXRoPgo8L3N2Zz4=" alt="Aiven"></a>
+    <a id="rt" href="https://aiven.io/runtime" target="_blank" rel="noopener">Hosted on Aiven Runtime</a>
+    <div class="row" style="gap:6px">
+      <button class="tb" id="streetBtn" type="button" hidden>&larr; Street</button>
+      <button class="tb" id="sideBtn" type="button" aria-pressed="false">Log</button>
+      <button class="tb" id="sndBtn" type="button" aria-pressed="false">Sound: off</button>
+      <button class="tb" id="protoBtn" type="button" hidden>Demo view</button>
+    </div>
+  </div>
+  <div id="main">
+  <div id="stage">
+    <canvas id="cv" tabindex="-1" role="img" aria-label="A snowy street at night with twelve houses. Press Enter, or use the green button, to go to tonight's house and go inside."></canvas>
+    <div id="flash"></div>
+    <div id="hud" hidden>
+      <div id="prog"></div>
+      <div id="bar"><div id="msgs" aria-live="polite"></div><div id="keys" aria-hidden="true"></div><button id="actBtn" type="button"></button></div>
+    </div>
+    <div id="banner" hidden></div>
+    <div id="ui"></div>
+    <div id="fade"></div>
+  </div>
+  <aside id="side" aria-label="Your journey so far">
+    <div class="sh"><span class="tab">Your log</span><span id="sideSt"></span><button class="tb" id="sideClose" type="button">Close</button></div>
+    <div class="sb lg" id="sideBody"></div>
+  </aside>
+  </div>
+</div>
+<div id="toasts" aria-live="polite"></div>
+
+<aside id="drawer" aria-label="Demo view panel">
+  <div class="dh">
+    <div class="row" style="gap:6px"><button class="tb dtab on" data-d="ctl" type="button">Controls</button><button class="tb dtab" data-d="log" type="button">Lead record</button><button class="tb dtab" data-d="rules" type="button">Rules</button></div>
+    <button class="tb" id="closeD" type="button">Close</button>
+  </div>
+  <div class="db">
+    <div id="d-ctl" class="demo">
+      <span class="eyebrow">// Mockup controls</span>
+      <label>Pretend today is <select id="today"></select></label>
+      <label>Visitor arrives <select id="arrive"><option value="link">from the email link (known lead)</option><option value="direct">directly, no link (email gate)</option></select></label>
+      <button id="reset" type="button">Restart the game</button>
+      <p class="note">Sample design and copy. Story lines are a first draft. Each night is one question and one present on the doorstep. Players never see this panel; Shift+D opens it. This panel is for review only and comes out of the final game.</p>
+    </div>
+    <div id="d-log" hidden>
+      <div class="eyebrow" style="margin-bottom:14px">// What we record, live</div>
+      <div class="logbox" id="log"></div>
+    </div>
+    <div id="d-rules" hidden class="rules">
+      <div><h3>Rewards</h3><p>Any 3 doors: $30 in Aiven credits, code OPENSOURCE_30 (Get started). 8 doors each opened on its date: $50 in Aiven credits, code OPENSOURCE_50 (Create a service). All 12 each on its date: a $20 gift card through Reachdesk, or a $20 donation to the Open Source Collective on the player's behalf if they choose that instead (logged as reward_donated). Each reward shows as an empty stocking until it is earned, then the amount and a claim button appear. Answers never change a reward, and the persona carries no prize.</p></div>
+      <div><h3>Every email link carries the lead</h3><p>Each send links to <code>/12days?lid={lead id}&amp;d={door}</code>, which identifies the lead with no login. A direct visit shows a one-time business email step, matched to an existing lead. A known lead is greeted by first name, with a "Not you?" link.</p></div>
+      <div><h3>The calendar decides what is open</h3><p>The server supplies today's date, not the visitor's device. The game closes at 12:00 GMT on 24 December. A door opens at midnight GMT on its date and counts as on-date for 36 hours, until midday GMT the next day, so no time zone loses out. This mockup works in whole days, so it does not show the extra 12 hours. Dec 12 and 19 are weekends, so doors 5 and 10 open Dec 14 and Dec 21.</p></div>
+      <div><h3>Catching up</h3><p>Released doors stay open. Late doors count toward the first surprise and can still be played. The second and final surprises need doors opened on their own day. On the tree, a gold ornament is a door opened on its day and a silver one is a late door.</p></div>
+      <div><h3>Events, all unscored</h3><p><code>door_open</code>, <code>door_lit</code>, <code>story_started</code>, <code>choice_made</code>, <code>present_opened</code>, <code>story_read</code>, <code>journey_complete</code> and <code>reward_unlocked</code> write to the lead's campaign member status. Only reward steps and <code>demo_requested</code> (door 12) score.</p></div>
+      <div><h3>Persona for January</h3><p>Each answer leans toward principle, proof or pace. The persona read out at the Town Hall (open, steady or fast) is logged as the proposed January persona and picks each nurture email's story and asset.</p></div>
+    </div>
+  </div>
+</aside>
+
+<script>
+(function(){
+  'use strict';
+  var RM=window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  var $=function(id){return document.getElementById(id)};
+  function esc(s){return String(s).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
+  function pad(n){return (n<10?'0':'')+n}
+
+  /* ---------- content ---------- */
+  // l: which way the answer leans. o = principle (open), s = proof (steady), f = pace (fast).
+  var DOORS=[
+    {d:"2026-12-08",lbl:"Dec 8",name:"The Founder's Study",keeper:"The Founder",acc:"#6F64FF",
+     n:"The notice changes our license terms from January 1.",
+     q:"The notice arrived at 4:55 on a Friday. Before I ask this town to move, tell me straight, and no slides. <em>What do we actually own?</em>",
+     opts:[{l:"o",t:"The code. It is open, and nobody can take it back.",r:"Then they can change the price, but not the ground we stand on. Start there."},
+           {l:"s",t:"Our data, in formats any tool can read.",r:"Portable data. That is a sentence I can say to the board."},
+           {l:"f",t:"The right to leave on the day we need to.",r:"Then this is a choice we get to make. Good."}],
+     item:{fmt:"Blog · Aiven",t:"Let builders build, and agents cook",b:"The case for a data and AI cloud that is open, not proprietary, where the exit is always open and you stay by choice.",url:"https://aiven.io/blog/let-builders-build-and-agents-cook",cta:"Read the blog"}},
+    {d:"2026-12-09",lbl:"Dec 9",name:"The Counting House",keeper:"The Bursar",acc:"#FDCD12",
+     n:"The notice changes how we are billed.",
+     q:"People keep telling me open source is free. So is a puppy. <em>What is \"free\" really costing us?</em>",
+     opts:[{l:"o",t:"The license is free. The people keeping it alive at 3am are not.",r:"So the cost was hiding in the payroll column all along."},
+           {l:"s",t:"Put it all on one bill: servers, network and nights.",r:"A full ledger. Finally, something I can audit."},
+           {l:"f",t:"Run it in our own cloud account, at our own rates.",r:"Our account, our discounts. I can close that by Friday."}],
+     item:{fmt:"Case study · Claroty",t:"Claroty cut the total cost of ownership of its Apache Kafka® deployments by 72%",b:"The cybersecurity company moved Kafka into its own AWS account with Aiven and took network costs close to zero.",url:"https://aiven.io/case-studies/claroty-cuts-apache-kafka-costs-in-half-with-aiven-byoc",cta:"Read the case study"}},
+    {d:"2026-12-10",lbl:"Dec 10",name:"The Signal Box",keeper:"The Signaller",acc:"#DF56F2",
+     n:"The notice changes how integrations are licensed.",
+     q:"Every new idea in this town means another wire into my box. I drew the diagram once. It looked like spaghetti with opinions. <em>Why does every new idea need new wiring?</em>",
+     opts:[{l:"o",t:"It should not. One open stream, and every team reads from it.",r:"One line, many listeners. The levers thank you."},
+           {l:"s",t:"Lay one main line and retire the patch cables.",r:"Fewer wires, fewer 2am faults. I can keep that running."},
+           {l:"f",t:"Publish once. New ideas plug straight in.",r:"Then the next idea ships by morning, not next quarter."}],
+     item:{fmt:"Video · WEX",t:"How WEX turns a GPS ping into a business decision in 400 milliseconds",b:"WEX's engineering lead for data, AI and machine learning walks through the telematics lakehouse built on Aiven for Apache Kafka®: GPS, truck, driver and trip data, combined with card transactions.",url:"https://youtu.be/na2pNUNuhyc",cta:"Watch the video"}},
+    {d:"2026-12-11",lbl:"Dec 11",name:"The Observatory",keeper:"The Stargazer",acc:"#59D2F4",
+     n:"The notice moves some features to a different plan.",
+     q:"I can name every star up there. Our agents still invent constellations, and they do it with total confidence. <em>Do we, and our agents, see clearly?</em>",
+     opts:[{l:"o",t:"Not yet. Keep one open catalog that says what the data means.",r:"A shared map of the sky. Everyone reads the same one."},
+           {l:"s",t:"Mark what is trusted before anything reads it.",r:"Verified first, used second. The guessing stops."},
+           {l:"f",t:"Give agents the context, so they stop asking us.",r:"Then they find their own way, and quickly."}],
+     item:{fmt:"Webinar · Dojo",t:"Why your AI agents are guessing, and how Dojo fixed it",b:"Dojo and Aiven show Aiven DataHub as the context layer for AI agents, with a live demo.",url:"https://aiven.io/webinar/why-your-ai-agents-are-guessing-and-how-dojo-fixed-it-with-datahub",cta:"Watch the webinar"}},
+    {d:"2026-12-14",lbl:"Dec 14",name:"The Gatehouse",keeper:"The Gatekeeper",acc:"#F85149",
+     n:"The notice says the terms can be updated again in future.",
+     q:"Last winter the terms changed on every key in town, and we only found out from a footnote. <em>What happens when someone else changes the rules?</em>",
+     opts:[{l:"o",t:"Nothing, if the license cannot be pulled away.",r:"A gate nobody else can lock. Good."},
+           {l:"s",t:"We run the exit plan we already rehearsed.",r:"A drill before the storm. I will post the route."},
+           {l:"f",t:"We move within the week, before the new terms bite.",r:"Bold. It has been done in a week before."}],
+     item:{fmt:"Case study · A1 Austria",t:"A1 Austria moved a 21TB Elasticsearch workload to OpenSearch® in a week",b:"When the license changed, A1 moved. Two engineers now run the 30-node cluster.",url:"https://aiven.io/case-studies/a1-austria-migrates-21tb-elasticsearch-to-opensearch",cta:"Read the case study"}},
+    {d:"2026-12-15",lbl:"Dec 15",name:"The Commons",keeper:"The Steward",acc:"#2ED0CD",
+     n:"The notice changes what the community edition includes.",
+     q:"The owner of this hall left years ago. The README still says \"coming soon\". The roof has never leaked. <em>Who keeps a thing going when the owner walks away?</em>",
+     opts:[{l:"o",t:"The people who use it, working in the open.",r:"That is how this hall was built. Welcome in."},
+           {l:"s",t:"Maintainers who fix things before we ever hear of them.",r:"Quiet work, done well. It deserves a light."},
+           {l:"f",t:"Anyone can send a fix, so fixes arrive sooner.",r:"Many hands, short queue. I like it."}],
+     item:{fmt:"Blog · All Things Open",t:"Open source is at the heart of what we do",b:"Notes from All Things Open on the maintainers behind Valkey™ and the other projects builders rely on.",url:"https://aiven.io/blog/all-things-open-2026",cta:"Read the blog"}},
+    {d:"2026-12-16",lbl:"Dec 16",name:"The Ferry",keeper:"The Ferry Pilot",acc:"#8A8AFF",
+     n:"The notice has a section on moving away.",
+     q:"The river froze around the only dock we use. <em>Could we leave if we had to?</em>",
+     opts:[{l:"o",t:"Yes, if what we run is the same on every shore.",r:"Same boat, any harbor. That is real freedom."},
+           {l:"s",t:"Yes, with a crossing planned so nothing drops.",r:"Slow and dry. Nothing lost overboard."},
+           {l:"f",t:"Yes, and we could go this season.",r:"Then I will ready the boat tonight."}],
+     item:{fmt:"Case study · Back Market",t:"Back Market moved its Apache Kafka® clusters across clouds with no downtime",b:"The refurbished electronics marketplace moved to Google Cloud while the business kept running.",url:"https://aiven.io/case-studies/back-market-uses-aiven-to-enable-seamless-migration-across-clouds",cta:"Read the case study"}},
+    {d:"2026-12-17",lbl:"Dec 17",name:"The Workshop",keeper:"The Maker",acc:"#FF965E",
+     n:"The notice leaves patching and upgrades with us.",
+     q:"My best builders spend their days patching this roof. The roof has more open tickets than the product. <em>What would our best people build if they weren't patching?</em>",
+     opts:[{l:"o",t:"Things worth sharing back with the community.",r:"Build it, then give it away. The best kind of work."},
+           {l:"s",t:"The product, on a platform that stays up.",r:"Solid ground under good work. Yes."},
+           {l:"f",t:"The next release, weeks sooner.",r:"Tools down on the roof, then. Back to the bench."}],
+     item:{fmt:"Video · Equativ",t:"How Equativ makes real-time ad decisions without running its own data infrastructure",b:"In retail media, the right ad has to reach the right user at the right moment. Equativ relies on Aiven to run Apache Kafka® and ClickHouse®, so its team builds products instead of managing infrastructure.",url:"https://youtu.be/ZM-bKGFLH2o",cta:"Watch the video"}},
+    {d:"2026-12-18",lbl:"Dec 18",name:"The Night Watch",keeper:"The Watch",acc:"#75E6E4",
+     n:"The notice sets new support hours.",
+     q:"When the bell rings, it is always me on this tower. It is always DNS. <em>Who is awake at 3am?</em>",
+     opts:[{l:"o",t:"An agent using open tools we can inspect.",r:"A watcher I can check on. I will sleep better."},
+           {l:"s",t:"An agent with guardrails, and a person behind it.",r:"Two on watch, one of them rested. Agreed."},
+           {l:"f",t:"An agent that acts before the page goes out.",r:"Faster than my boots on the stairs."}],
+     item:{fmt:"Webinar · Fiverr",t:"Running Kafka without a Kafka team",b:"Fiverr's platform team runs business-critical Apache Kafka® with an AI agent connected through the Aiven MCP server, guardrails included.",url:"https://aiven.io/webinar/running-kafka-without-kafka-team-fiverr-ai-agents-aiven-mcp",cta:"Watch the webinar"}},
+    {d:"2026-12-21",lbl:"Dec 21",name:"The Lab That Never Sleeps",keeper:"The Night Shift",acc:"#5FFA74",
+     n:"The notice changes how AI usage is charged.",
+     q:"The agents in here work until dawn, and the meter never stops. I have seen the invoice. I was not built to feel fear, and yet. <em>Can we afford to let agents run all night?</em>",
+     opts:[{l:"o",t:"Yes, on open models.",r:"Open models for the long shifts. The meter slows."},
+           {l:"s",t:"Yes, if we know what each night costs.",r:"A number per night. That keeps us honest."},
+           {l:"f",t:"Yes, behind one gateway, so we can switch models fast.",r:"One door in, any model out. Switching by supper."}],
+     item:{fmt:"Blog · Aiven AI Gateway",t:"Introducing Aiven AI Gateway",b:"The case that always-on agents need open models, and an open source gateway to run them. Early access is free.",url:"https://aiven.io/blog/introducing-aiven-ai-gateway",cta:"Read the blog"}},
+    {d:"2026-12-22",lbl:"Dec 22",name:"The Empty Plot",keeper:"The Surveyor",acc:"#FFE55E",
+     n:"The notice applies to anything new we build.",
+     q:"The last plot on the street is yours. No legacy, no tech debt, for about a week. Nobody ever asks the builders, so I am asking. <em>What do we build next?</em>",
+     opts:[{l:"o",t:"An open hall for agents and their tools.",r:"Wide doors, no locks. I will mark it out."},
+           {l:"s",t:"A sturdy home that runs right next to the data.",r:"Thick walls, short walk to the data. Sensible."},
+           {l:"f",t:"A launch tower we can stand up this week.",r:"Scaffold by morning. Stand back."}],
+     item:{fmt:"Survey · 2 minutes",t:"Tell us what you are building next",b:"A short survey about your stack and your plans for next year. Your answers shape what we send you in January.",url"https://docs.google.com/forms/d/e/1FAIpQLSdZ7ldd_fxMs7hHDuU9I1mqK20_N2UjOkHQVChAUQ9WK3EW7w/viewform",cta:"Take the survey"}},
+    {d:'2026-12-23',lbl:'Dec 23',name:'The Town Hall',keeper:'The Founder',acc:'#5FFA74',final:true}
+  ];
+
+  // Rewards. Players see only a wrapped present until one is earned; then the amount and a button to claim it.
+  var REW=[{t:'$30 in Aiven credits',code:'OPENSOURCE_30',cta:'Get started',url:'https://console.aiven.io/signup'},{t:'$50 in Aiven credits',code:'OPENSOURCE_50',cta:'Create a service',url:'https://console.aiven.io/signup'},{t:'A $20 gift card',cta:'Claim your gift card',url:'https://redeem.reachdesk.com/lp/aiven/12-days-of-open-source-2026'}];
+  function earned(){return [openedCount()>=3,ontimeCount()>=8,qual()]}
+  var LEAN={
+    o:{n:'The Open Builder',d:'You led with principle: keep it open, and keep it yours.',p:'open'},
+    s:{n:'The Steady Operator',d:'You led with proof: a full ledger, a plan and guardrails.',p:'steady'},
+    f:{n:'The Fast Shipper',d:'You led with pace: move now, and ship sooner.',p:'fast'},
+    x:{n:'The Well-Rounded Builder',d:'You mixed principle, proof and pace, depending on the house.',p:'mixed'}
+  };
+
+  // One Christmas cracker is hidden in the snow by each night's house. Walk over it to pull it.
+  var CRACK=[
+    ['',''],
+    ["What is Santa's favorite data structure?",'A list. He checks it twice.'],
+    ['Why does Santa run a message queue?','Even he cannot deliver everything at once.'],
+    ['Why did the developer go broke in December?','They used up all their cache.'],
+    ["What do you call a snowman's database?",'Cold storage.'],
+    ['How does an elf fix a bug?','Wraps it and calls it a feature.'],
+    ['Why was the Christmas tree so quick to search?','It was a B-tree.'],
+    ["Why don't reindeer deploy on Fridays?",'Rudolph has seen enough red alerts.'],
+    ['What did the server ask for this year?','Peace on earth and five nines.'],
+    ["What is an on-call engineer's favorite carol?",'Silent Night.'],
+    ['Why do programmers mix up Halloween and Christmas?','Because Oct 31 equals Dec 25.'],
+    ['Knock knock.','Race condition. Who is there?']
+  ];
+  function slug(s){return s.replace(/^The /,'').replace(/'/g,'').toLowerCase().replace(/[^a-z0-9]+/g,'-')}
+  function hash(i){return ((((i+3)*2654435761)>>>0).toString(16)+'0000000').slice(0,7)}
+
+  /* ---------- state ---------- */
+  function fresh(){return {c:{},lean:{o:0,s:0,f:0},finalSeen:false}}
+  var state;
+  function G(){return state.g}
+  var dates=['2026-12-07'].concat(DOORS.map(function(x){return x.d}),['2026-12-28','2027-01-06']);
+  var today=$('today');
+  function fmt(d){var p=d.split('-');var m=['','Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][+p[1]];return m+' '+(+p[2])+(p[0]==='2027'?', 2027':'')}
+  dates.forEach(function(d){var o=document.createElement('option');o.value=d;o.textContent=fmt(d);today.appendChild(o)});
+  today.value='2026-12-08';
+  function released(){return DOORS.filter(function(x){return x.d<=today.value}).length}
+  function openedCount(){return Object.keys(state.opened).length}
+  function ontimeCount(){return Object.keys(state.ontime).length}
+  function qual(){return ontimeCount()>=12}
+  function played(){return Object.keys(G().c).length}
+  function litCount(){return played()+(G().finalSeen?1:0)}
+  function isLit(i){return i===11?G().finalSeen:G().c[i]!==undefined}
+  function nextReady(){var rel=released(),i;for(i=0;i<rel;i++)if(DOORS[i].d===today.value&&!isLit(i))return i;for(i=0;i<rel;i++)if(!isLit(i))return i;return -1}
+  function persona(){var l=G().lean,m=Math.max(l.o,l.s,l.f),n=['o','s','f'].filter(function(k){return l[k]===m});return (m===0||n.length>1)?'x':n[0]}
+  function who(){return state.known?(CFG.lid?'lead '+CFG.lid:'lead 00Q…8F2 (from link)'):(state.email||'unknown visitor')}
+  // HOSTING. On Aiven Runtime the small server in runtime-app sets window.TWELVE_DAYS={api:'/api'}. With no server the game still runs and saves in this browser only.
+  var CFG={api:(window.TWELVE_DAYS&&window.TWELVE_DAYS.api)||'',lid:(function(){try{return new URLSearchParams(location.search).get('lid')||''}catch(e){return ''}})(),nowMs:0};
+  var SAVE='12days:v1:'+(CFG.lid||'local'),KEEP=['started','opened','visited','ontime','email','name','g','crackers','wcx','wcPulled','crown','gift','bookmarkShown','lastLit','known'],saveT=0;
+  function closed(){return CFG.nowMs?CFG.nowMs>=Date.UTC(2026,11,24,12):today.value>='2026-12-24'}
+  function onDate(i){if(CFG.nowMs){var o=Date.parse(DOORS[i].d+'T00:00:00Z');return CFG.nowMs>=o&&CFG.nowMs<o+36*3600e3}return DOORS[i].d===today.value}
+  function snapshot(){var o={};KEEP.forEach(function(k){o[k]=state[k]});return o}
+  function save(){
+    if(!state||!state.started)return;var j;try{j=JSON.stringify(snapshot());localStorage.setItem(SAVE,j)}catch(e){}
+    if(CFG.api&&CFG.lid&&j){clearTimeout(saveT);saveT=setTimeout(function(){try{fetch(CFG.api+'/progress/'+encodeURIComponent(CFG.lid),{method:'PUT',keepalive:true,headers:{'Content-Type':'application/json'},body:j}).catch(function(){})}catch(e){}},700)}
+  }
+  function wipe(){try{localStorage.removeItem(SAVE)}catch(e){}}
+  function restore(o){if(!o||!o.started)return false;KEEP.forEach(function(k){if(o[k]!==undefined)state[k]=o[k]});state.intro=4;state.screen='title';return true}
+  function load(){
+    try{restore(JSON.parse(localStorage.getItem(SAVE)||'null'))}catch(e){}
+    if(!CFG.api)return;
+    try{fetch(CFG.api+'/time').then(function(r){return r.json()}).then(function(t){if(!t||!t.now)return;CFG.nowMs=+t.now;var d=new Date(CFG.nowMs).toISOString().slice(0,10);if(![].some.call(today.options,function(o){return o.value===d})){var op=document.createElement('option');op.value=d;op.textContent=d;today.appendChild(op)}today.value=d;renderTop();renderUI()}).catch(function(){})}catch(e){}
+    if(CFG.lid){try{fetch(CFG.api+'/progress/'+encodeURIComponent(CFG.lid)).then(function(r){return r.json()}).then(function(o){if(restore(o)){renderTop();renderUI()}}).catch(function(){})}catch(e){}}
+  }
+  // TRACKING. Every event goes to the app's own server when the game is hosted. Nothing is sent anywhere else.
+  function send(type,detail){
+    if(!CFG.api)return;
+    try{fetch(CFG.api+'/events',{method:'POST',keepalive:true,headers:{'Content-Type':'application/json'},body:JSON.stringify({lid:CFG.lid,type:type,detail:String(detail||'').slice(0,400),day:today.value})}).catch(function(){})}catch(e){}
+  }
+  function addLog(type,detail){state.log.unshift({t:fmt(today.value),type:type,detail:detail});renderLog();send(type,detail)}
+  function toast(msg,cls){var t=document.createElement('div');t.className='toast'+(cls?' '+cls:'');t.textContent=msg;$('toasts').appendChild(t);setTimeout(function(){t.remove()},3400)}
+
+  /* ---------- sound (off until asked for) ---------- */
+  var AC=null,snd=false;
+  function beep(f,d,type,vol,when){
+    if(!snd)return;
+    try{AC=AC||new (window.AudioContext||window.webkitAudioContext)();
+      var t=AC.currentTime+(when||0),o=AC.createOscillator(),gn=AC.createGain();
+      o.type=type||'square';o.frequency.value=f;gn.gain.setValueAtTime(vol||.04,t);gn.gain.exponentialRampToValueAtTime(.0001,t+d);
+      o.connect(gn);gn.connect(AC.destination);o.start(t);o.stop(t+d+.02)}catch(e){}
+  }
+  function sChime(){beep(660,.18,'triangle',.06,0);beep(880,.22,'triangle',.05,.1)}
+  function sLight(){[523,659,784,1047].forEach(function(f,i){beep(f,.22,'triangle',.05,i*.09)})}
+  function sStep(){beep(110,.03,'square',.012,0)}
+  $('sndBtn').addEventListener('click',function(){snd=!snd;this.textContent=snd?'Sound: on':'Sound: off';this.setAttribute('aria-pressed',snd);this.classList.toggle('on',snd);if(snd)sChime()});
+
+  /* ---------- top bar, drawer, log ---------- */
+  function renderTop(){renderSide()}
+  /* ---------- journey panel ---------- */
+  function qOf(d){var m=/<em>(.*?)<\/em>/.exec(d.q||'');return m?m[1].replace(/"/g,"'"):''}
+  function sl(cls,html){return '<div class="ln '+cls+'"><span>'+(html||'&nbsp;')+'</span></div>'}
+  function touch0(){return !!(window.matchMedia&&window.matchMedia('(pointer:coarse)').matches)}
+  function vw(){return document.documentElement.clientWidth||window.innerWidth||0}
+  // CHARACTER HOOK: one line per keeper on what they hold in the vote. Character design (looks, a unique feature each) plugs in here.
+  var ROLES=['Calls the vote','Holds the budget','Runs every integration','Keeps the map of the data','Reads the contracts','Speaks for the community','Knows the way out','Leads the builders','On call tonight','Runs the agents','Plans what comes next','Calls the vote'];
+  // What falls out of each night's cracker, besides the joke.
+  var GIFTS=[['A split keyboard','Two halves. One day you will type faster on it.'],['A 3D-printed boat','The tiny boat every 3D printer makes first.'],['A rubber duck','Explain the bug to it. It never interrupts.'],['An artisan keycap','For the Escape key. It has earned it.'],['A single-board computer','It will run something by February.'],['A laptop sticker pack','The lid was looking under-documented.'],['A pour-over coffee kit','Latency: four minutes. Worth it.'],['A security key','Something you have, on your keyring.'],['Noise-cancelling headphones','Do not disturb, as hardware.'],['A home lab rack','It started with one mini PC.'],['A standing desk','Standing for three days. Sitting since.'],['A climbing chalk bag','For the wall, or for hard problems.']];
+  var REEL=[['Friday, 4:55pm.','A notice arrives. Your vendor is changing the terms your company runs on, starting January 1.'],['The town has a decision to make.','Carry on as it is, or build on open source? Every house on the street has a question about what the notice means for them.'],['That is where you come in.','You are the new open source advocate. Visit one house a night and answer its question.'],['Dec 23: the town votes.','Light eleven houses, then join the vote at the Town Hall. Three stockings are waiting to be filled along the way.']];
+  var PCOL=['#F85149','#6F64FF','#5FFA74'],ICO={},introT=0;
+  var RT='<p class="foot">This game is hosted on <a href="https://aiven.io/runtime" target="_blank" rel="noopener">Aiven Runtime</a>.</p>';
+  // What each house is about, in a word or two. It ties the conversation to what the player is handed.
+  var THEME=['Ownership','Cost','Integration','Trusted data','Changing terms','Community','Portability','Focus','Operations','Token spend','What comes next','The vote'];
+  // CHARACTER HOOK: each keeper introduces themselves once, before tonight's notice. Fuller characters plug in here.
+  var INTRO=['I started this company in this room. If the town changes course, it is on my word.','Every invoice in this town crosses my desk, and I read the footnotes.','Every system in town talks through this box. I am the one who wires them together.','I keep the map of where our data lives and what it means.','I read every contract before it comes through this gate.','I look after the things this town built together.','I carry people and cargo across the river, and I know every way out of town.','I run the workshop. Everything this town ships starts on these benches.','I keep watch at night, so everyone else can sleep.','I run the agents that work while the town sleeps.','I measure the empty ground and plan what gets built next.'];
+  // Each keeper has one line they always open with.
+  var GREET=['No slides.','Show me the number.','One wire at a time.','Look up.','Read the footnote.','Mind the floor. It belongs to everyone.','All aboard.','Pass me that wrench.','All quiet. So far.','Still running.','Measure twice.'];
+  // The terms are a PDF hosted in Pardot, so opening it is tracked against the lead.
+  var TERMS_URL='https://go.aiven.io/l/890043/2026-12-04/xsbh5/890043/1796388972Q8iETr2l/12DaysofOpenSource_T_Cs.pdf';
+  function termsLink(label){return '<a class="tlnk" href="'+TERMS_URL+'" target="_blank" rel="noopener">'+label+'</a>'}
+  function bmHtml(){return '<div class="bm"><button class="xbtn" type="button" data-act="bmClose" aria-label="Close">&times;</button><img class="gi" src="'+ico('bookmark')+'" alt=""><h1>Save this page</h1><p>A new house opens every weekday until Dec 23. Bookmark this page now so you can come back each day.</p>'+(touch0()?'<p class="bmk">Add it to your home screen or bookmarks</p>':'<p class="bmk"><kbd>Ctrl</kbd> or <kbd>Cmd</kbd> + <kbd>D</kbd></p><p class="note">Then press Enter to carry on.</p>')+(touch0()?'<button class="btn" type="button" data-act="bmClose">Continue</button>':'')+'</div>'}
+  function say(m){state.msgs.push(m);if(state.msgs.length>40)state.msgs.shift();hudKey=''}
+  // A small picture of what is inside each present. g1..g11 match GIFTS; the welcome present holds the Santa hat.
+  var GI={
+    g1:function(){var o='#FF965E',k='#1A2040';R(6,2,2,3,o);R(5,5,7,1,o);R(6,6,5,4,o);R(7,7,2,2,k);R(1,9,3,1,o);R(2,10,13,3,o);R(3,13,11,1,o)},
+    g2:function(){var y='#FFD86B';R(8,3,5,5,y);R(13,5,2,2,'#FF965E');R(11,4,1,1,'#1A2040');R(2,7,2,2,y);R(3,8,10,5,y);R(4,13,8,1,y);R(5,10,4,1,'#E0B040')},
+    g3:function(){R(2,10,12,4,'#4B45B0');R(3,9,10,1,'#6F64FF');R(4,3,8,6,'#8A8AFF');R(6,5,4,1,'#fff');R(6,7,2,1,'#fff')},
+    g4:function(){R(1,3,14,10,'#2E9E4F');R(2,4,8,1,'#FFD86B');R(5,6,4,4,'#1A2040');R(12,4,3,3,'#C9D4FF');R(12,9,3,3,'#C9D4FF');R(2,10,2,2,'#F85149')},
+    g5:function(){R(1,5,7,7,'#F85149');R(6,2,7,7,'#59D2F4');R(7,8,8,6,'#5FFA74');R(9,4,2,2,'#fff');R(3,8,2,2,'#fff');R(10,10,3,1,'#1A2040')},
+    g6:function(){R(3,1,10,1,'#fff');R(4,2,8,1,'#fff');R(5,3,6,1,'#fff');R(6,4,4,1,'#fff');R(7,5,2,2,'#fff');R(4,7,8,8,'#C9D4FF');R(5,10,6,4,'#7A4A2B');R(12,8,2,4,'#C9D4FF')},
+    g7:function(){R(1,5,9,6,'#59D2F4');R(3,6,4,4,'#FFD86B');R(4,7,2,2,'#C98A2B');R(10,6,5,4,'#C9D4FF');R(12,7,2,2,'#1A2040')},
+    g8:function(){R(3,1,10,2,'#C9D4FF');R(2,2,2,7,'#C9D4FF');R(12,2,2,7,'#C9D4FF');R(1,8,4,7,'#F85149');R(11,8,4,7,'#F85149')},
+    g9:function(){R(3,1,10,14,'#46538A');[2,6,10].forEach(function(y,q){R(4,y,8,3,'#0B1026');R(5,y+1,1,1,'#5FFA74');R(7,y+1,1,1,q===1?'#F85149':'#FFD86B');R(9,y+1,2,1,'#C9D4FF')})},
+    g10:function(){R(5,0,6,3,'#59D2F4');R(7,3,2,1,'#C9D4FF');R(1,4,14,2,'#C98A2B');R(3,6,1,8,'#C9D4FF');R(12,6,1,8,'#C9D4FF');R(1,14,5,1,'#C9D4FF');R(10,14,5,1,'#C9D4FF')},
+    g11:function(){R(6,1,1,1,'#fff');R(10,2,1,1,'#fff');R(7,2,2,2,'#C9D4FF');R(3,4,10,2,'#fff');R(4,6,8,8,'#DF56F2');R(4,9,8,1,'#8A2BA8');R(5,14,6,1,'#DF56F2')}
+  };
+  // The twelve presents: the welcome present (a Santa hat), then one on the doorstep of houses 2 to 12.
+  function pres(){var a=[{on:!!state.crown,src:ico('hat'),n:'Santa hat'}];for(var q=1;q<12;q++)a.push({on:!!state.crackers[q],src:ico('g'+q),n:GIFTS[q][0]});return a}
+  function ico(kind,col){
+    var key=kind+(col||'');if(ICO[key])return ICO[key];
+    var c=document.createElement('canvas');c.width=16;c.height=16;var old=g;g=c.getContext('2d');
+    if(kind==='present'){R(2,6,12,9,col);R(1,4,14,3,col);R(7,4,2,11,C.win1);R(1,5,14,1,C.win1);R(5,2,2,2,C.win1);R(9,2,2,2,C.win1)}
+    else if(kind==='hat'){R(2,11,11,3,'#fff');R(3,8,9,3,'#D63A2E');R(4,6,7,2,'#D63A2E');R(6,4,6,2,'#D63A2E');R(9,3,4,2,'#D63A2E');R(12,3,3,3,'#fff')}
+    else if(kind==='stocking'){R(4,1,7,3,'#fff');R(5,4,5,7,col);R(5,10,9,4,col);R(12,9,2,2,col);R(5,12,2,2,'#fff');R(12,12,2,2,'#fff')}
+    else if(kind==='gift'){var rb=col===C.win1?C.red:C.win1;R(3,6,10,8,col||'#59D2F4');R(7,6,2,8,rb);R(3,9,10,1,rb);R(5,4,2,2,rb);R(9,4,2,2,rb)}
+    else if(kind==='house'){R(5,2,6,2,C.snow);R(3,4,10,2,C.snow);R(1,6,14,2,C.snow);R(2,8,12,7,'#33305A');R(4,10,3,3,C.win1);R(9,10,3,3,C.win1);R(7,12,2,3,col||C.green)}
+    else if(GI[kind])GI[kind]()
+    else if(kind==='cracker'){R(1,6,3,5,C.win1);R(12,6,3,5,C.win1);R(4,6,8,5,C.red);R(6,6,1,5,C.green);R(9,6,1,5,C.green);R(7,2,1,3,'#fff');R(6,3,3,1,'#fff')}
+    else if(kind==='page'){R(3,1,10,14,'#F3EBD0');R(5,4,6,1,C.wood);R(5,6,6,1,C.wood);R(5,8,4,1,C.wood);R(5,11,3,2,col||C.green)}
+    else if(kind==='bookmark'){R(4,1,8,14,C.red);g.clearRect(7,13,2,2);g.clearRect(6,14,4,1);R(6,4,4,1,C.win1)}
+    g=old;return ICO[key]=c.toDataURL();
+  }
+  function codeHtml(k){var c=REW[k].code;return c?'<span class="code"><span>Your credit code</span><code>'+esc(c)+'</code><button class="lnk" type="button" data-copy="'+esc(c)+'">Copy</button><span>Expires 31 Jan 2027</span></span>':''}
+  function copyCode(el){var c=el.getAttribute('data-copy');try{navigator.clipboard.writeText(c).then(function(){el.textContent='Copied'},function(){el.textContent='Select and copy'})}catch(e){el.textContent='Select and copy'}addLog('code_copied',c+' · '+who())}
+  function giftDonated(k){return k===2&&state.gift==='donated'}
+  // One tick box records the choice. It can be changed until the gift card link has been opened.
+  function giftChk(){return '<label class="chk"><input type="checkbox" data-gift'+(state.gift==='donated'?' checked':'')+(state.gift==='claimed'?' disabled':'')+'><span>Donate my $20 to the Open Source Collective instead. Aiven will make the donation on your behalf.</span></label>'+(state.gift==='donated'?'<p class="note">Thank you. No gift card will be issued. The donation is made in Aiven\'s name.</p>':'<p class="note">If you work in government or the public sector, please tick this box. Gift cards must be claimed by 31 January 2027.</p>')}
+  function setGift(on){
+    if(state.gift==='claimed')return;state.gift=on?'donated':'';
+    addLog('reward_donated',(on?'yes':'no, box unticked')+' · $20 to the Open Source Collective on the player\'s behalf · '+who());say(on?'Your $20 will be donated to the Open Source Collective.':'Donation unticked. The gift card is yours to claim.');
+    renderUI();if(document.body.classList.contains('side-open'))renderSide();
+  }
+  document.addEventListener('change',function(ev){var c=ev.target&&ev.target.closest?ev.target.closest('[data-gift]'):null;if(c)setGift(c.checked)});
+  function pushModal(m){state.modals.push(m);keys.l=keys.r=false;P.tx=null;P.enter=-1;if(state.modals.length===1){beep(784,.12,'triangle',.05,0);beep(1047,.2,'triangle',.05,.1);renderUI()}}
+  function closeModal(){var m=state.modals.shift();if(m&&m.after)m.after();renderUI();if(!state.modals.length)maybeBookmark()}
+  function linkLive(m){return !!(m&&m.link&&m.link.href&&m.link.href!=='#'&&!giftDonated(m.link.claim))}
+  function modalHtml(m){
+    var live=linkLive(m),soon=m.link&&m.link.href==='#'&&!giftDonated(m.link.claim);
+    return '<div class="get"><img class="gi" src="'+ico(m.icon,m.col)+'" alt=""><span class="eyebrow">'+esc(m.kicker)+'</span><h2>'+esc(m.title)+'</h2>'+(m.em?'<p class="say"><em>'+esc(m.em)+'</em></p>':'')+(m.pic?'<span class="got"><img src="'+ico(m.pic)+'" alt=""><b>'+esc(m.picT)+'</b></span>':'')+(m.body?'<p class="lede">'+esc(m.body)+'</p>':'')+(m.pips?'<div class="lights" aria-hidden="true">'+DOORS.map(function(d,q){return '<i class="'+(isLit(q)?'on':'')+'"></i>'}).join('')+'</div>':'')+(m.note?'<p class="note">'+esc(m.note)+'</p>':'')+(m.codeK!==undefined?codeHtml(m.codeK):'')+(m.alt?giftChk():'')+(soon?'<p class="note">The link for this is being added.</p>':'')+
+      '<div class="row">'+(live?'<a class="btn" id="mLink" href="'+m.link.href+'" target="_blank" rel="noopener" data-act="'+(m.link.claim!==undefined?'claim':'story')+'" data-i="'+(m.link.claim!==undefined?m.link.claim:m.link.story)+'">'+esc(m.link.label)+'<kbd class="kh">Enter</kbd></a>'+(m.must?'':'<button class="lnk" data-act="modalOk" type="button">'+esc(m.later||'Later')+'</button>'):'<button class="btn" data-act="modalOk" type="button">'+esc(m.ok||'Continue')+'<kbd class="kh">Enter</kbd></button>')+'</div></div>';
+  }
+  // Enter takes the main button. Where that is a link, it opens in a new tab and the game moves on behind it.
+  function modalPrimary(){var m=state.modals[0];if(linkLive(m)){var a=document.getElementById('mLink');if(a){a.click();return}}closeModal()}
+  function crownModal(){pushModal({icon:'hat',kicker:'Inside the present',title:'A Santa hat',body:'It goes straight on your head, and it stays on. Every present you open is shown under your stockings and kept in your log.',ok:'Put it on',after:function(){state.crown=true;for(var q=0;q<14;q++)CONF.push({x:P.x,y:GY-16,vx:(Math.random()-.5)*70,vy:-30-Math.random()*60,l:.6+Math.random()*.5,c:C.win1})}});say('You got: a Santa hat.')}
+  function flushRewards(){
+    while(state.pending.length){var k=state.pending.shift();
+      pushModal({icon:'stocking',col:PCOL[k],kicker:'Stocking filled',title:REW[k].t,body:['You lit three houses.','Eight houses, each on its own day.','All twelve houses, each on its own day.'][k]+(REW[k].code?' Enter the code when you get started. It is also saved in your log.':' It is saved in your log.'),link:{href:REW[k].url,label:REW[k].cta,claim:k},codeK:k,alt:k===2});
+      say('Stocking filled: '+REW[k].t+'.')}
+  }
+  function crackerLeft(){for(var c=1,r=released();c<r;c++)if(isLit(c)&&!state.crackers[c])return true;return false}
+  function maybeBookmark(){}
+  // One action does the next thing. Enter on a keyboard, the green button on a phone.
+  function nextAction(){
+    if(state.bm)return {l:'Continue',f:function(){state.bm=false;renderUI()}};
+    if(state.modals.length)return {l:linkLive(state.modals[0])?state.modals[0].link.label:(state.modals[0].ok||'Continue'),f:modalPrimary};
+    if(state.screen==='title')return null;
+    if(state.screen==='inside'){var sc=state.sc,ph=sc.phase;
+      if(ph==='meet')return {l:'Hear the question',f:function(){sc.phase='ask';uiAt=performance.now();renderUI()}};
+      if(ph==='ask')return {l:'Choose an answer',f:null,k:'1 2 3'};
+      if(ph==='hall')return {l:'Continue',f:function(){act('reveal',{})}};
+      if(ph==='reply'&&sc.just&&!sc.handed)return {l:'Take what you are handed',f:function(){sc.handed=true;var i=sc.i,it=DOORS[i].item;pushModal({icon:'page',col:DOORS[i].acc,kicker:DOORS[i].keeper+' hands you this, on '+THEME[i].toLowerCase(),title:it.t,body:it.b,link:{href:it.url,label:it.cta,story:i},ok:'Continue',must:true,after:function(){leave()}});say('Handed to you: '+it.fmt+'.')}};
+      return {l:'Back to the street',f:leave}}
+    if(P.tx!==null)return {l:'Walking',f:null};
+    if(wcOn())return {l:'Open the present',f:function(){walkTo(state.wcx)}};
+    var rel=released(),bc=-1,c;for(c=1;c<rel;c++)if(isLit(c)&&!state.crackers[c]&&(bc<0||Math.abs(P.x-CRX[c])<Math.abs(P.x-CRX[bc])))bc=c;
+    if(bc>=0)return {l:'Open the present',f:function(){walkTo(CRX[bc])}};
+    if(closed())return {l:'The game has closed. Open your log',f:function(){setSide(true)}};
+    var n=nextReady();
+    if(n>=0)return {l:near()===n?'Go in':'Go to '+DOORS[n].name,f:function(){walkTo(HX[n],n)}};
+    return {l:!rel?'The first door opens Dec 8':rel<12?'Done for tonight. Back '+DOORS[rel].lbl:'Every house is lit',f:null};
+  }
+  function doAction(){var a=nextAction();if(a&&a.f)a.f()}
+  function introNext(){state.intro=Math.min(4,state.intro+1);renderUI()}
+  function renderSide(){
+    if(!state)return;
+    var gm=G(),rel=released(),e=earned(),body=$('sideBody'),open={},h='',it=[];
+    [].forEach.call(body.querySelectorAll('details[open]'),function(d){open[d.getAttribute('data-i')]=1});
+    h+='<section><h3>Surprises</h3>'+REW.map(function(r,k){return e[k]?'<div class="rw"><img src="'+ico('stocking',PCOL[k])+'" alt=""><span><b>'+esc(giftDonated(k)?'$20 donated to the Open Source Collective on your behalf':r.t)+'</b>'+codeHtml(k)+(k===2?giftChk():'')+'</span>'+(giftDonated(k)?'':'<a class="btn" href="'+r.url+'" target="_blank" rel="noopener" data-claim="'+k+'">'+esc(r.cta)+'</a>')+'</div>':'<div class="rw off"><img src="'+ico('stocking','#3B4472')+'" alt=""><span>'+['Light 3 houses','Light 8 houses, each on its own day','Light all 12 houses, each on its own day'][k]+'</span></div>'}).join('')+'</section>';
+    it=pres().filter(function(x){return x.on});
+    h+='<section><h3>From the presents</h3>'+(it.length?'<div class="chips">'+it.map(function(x){return '<span><img src="'+x.src+'" alt="">'+esc(x.n)+'</span>'}).join('')+'</div>':'<p class="note">Nothing yet. Twelve presents turn up along the street as you light houses.</p>')+'</section>';
+    h+='<section><h3>The street</h3>'+DOORS.map(function(d,i){
+      if(!state.visited[i]&&!isLit(i))return '<div class="lockrow"><b>'+pad(i+1)+'</b><span>'+esc(d.name)+'</span><i>'+(i<rel?'open':d.lbl)+'</i></div>';
+      var b='';
+      if(!d.final){b+='<div><span class="k">What the notice means here</span>'+esc(d.n)+'</div><div><span class="k">'+esc(d.keeper)+' asked</span>'+esc(qOf(d))+'</div>';
+        if(gm.c[i]!==undefined)b+='<div><span class="k">You said</span>'+esc(d.opts[gm.c[i]].t)+'</div><div><span class="k">You were handed</span><a href="'+d.item.url+'" target="_blank" rel="noopener" data-story="'+i+'">'+esc(d.item.t)+'</a></div>'}
+      else if(gm.finalSeen)b+='<div><span class="k">You are</span>'+esc(LEAN[persona()].n)+'</div>';
+      if(i>0&&state.crackers[i])b+='<div><span class="k">Gift tag</span>'+esc(CRACK[i][0]+' '+CRACK[i][1])+'</div>';
+      return '<details data-i="'+i+'"'+(open[i]?' open':'')+'><summary><b>'+pad(i+1)+'</b><span>'+esc(d.name)+' <small>'+esc(THEME[i])+'</small></span><i>'+(isLit(i)?(state.ontime[i]?'lit on its day':'lit late'):'visited')+'</i></summary><div class="nd">'+b+'</div></details>';
+    }).join('')+'</section>';
+    h+='<section><p class="note">Gold on the tree means a house lit on its day. Silver means lit late.</p>'+termsLink('Terms and conditions')+RT+'<p class="foot">Apache Kafka, PostgreSQL, OpenSearch, ClickHouse and Valkey are trademarks of their respective owners.</p></section>';
+    body.innerHTML=h;$('sideSt').textContent=litCount()+' of 12 lit';
+  }
+  function setSide(on){document.body.classList.toggle('side-open',on);$('sideBtn').setAttribute('aria-pressed',on?'true':'false');$('sideBtn').classList.toggle('on',on);if(on)renderSide()}
+  $('streetBtn').addEventListener('click',function(){this.blur();if(state.screen==='inside')leave()});
+  $('sideBtn').addEventListener('click',function(){this.blur();setSide(!document.body.classList.contains('side-open'))});
+  $('sideClose').addEventListener('click',function(){setSide(false)});
+  $('actBtn').addEventListener('click',function(){this.blur();doAction()});
+  $('side').addEventListener('click',function(ev){
+    var cp=ev.target.closest('[data-copy]');if(cp){copyCode(cp);return}
+    var c=ev.target.closest('[data-claim]');if(c){act('claim',{i:c.getAttribute('data-claim')});renderSide();return}
+    var a=ev.target.closest('[data-story]');if(a)act('story',{i:a.getAttribute('data-story')});
+  });
+  function renderLog(){
+    var box=$('log');
+    if(!state.log.length){box.innerHTML='<p class="note">Visit a house to see the activity this game would write to the lead record.</p>';return}
+    box.innerHTML='';
+    state.log.slice(0,60).forEach(function(e){
+      var r=document.createElement('div');r.className='log';
+      var t=document.createElement('time');t.textContent=e.t;
+      var s=document.createElement('span');var c=document.createElement('code');c.textContent=e.type;
+      s.appendChild(c);s.appendChild(document.createTextNode(' '+e.detail));
+      r.appendChild(t);r.appendChild(s);box.appendChild(r);
+    });
+  }
+  $('protoBtn').addEventListener('click',function(){$('drawer').classList.toggle('on')});
+  $('closeD').addEventListener('click',function(){$('drawer').classList.remove('on')});
+  document.querySelectorAll('.dtab').forEach(function(b){b.addEventListener('click',function(){
+    document.querySelectorAll('.dtab').forEach(function(x){x.classList.toggle('on',x===b)});
+    ['ctl','log','rules'].forEach(function(k){$('d-'+k).hidden=(k!==b.getAttribute('data-d'))});
+  })});
+
+  /* ---------- world ---------- */
+  var cv=$('cv'),g=cv.getContext('2d'),S=3,W=320,H=200,GY=160;
+  var SPACE=98,X0=120;
+  var HX=DOORS.map(function(d,i){return X0+i*SPACE+(i>=6?96:0)+(i===11?22:0)});
+  var TREEX=Math.round((HX[5]+HX[6])/2);
+  var WORLD=HX[11]+120;
+  var TOPS=[70,60,62,52,60,58,60,58,92,68,34,106];
+  var C={sky:['#090D20','#0C122B','#111A3A','#172149'],star:'#C9D4FF',moon:'#F3EBD0',hill:'#121A3B',pine:'#0E1530',pineS:'#2B3868',
+    snow:'#DCE6F5',snow2:'#B4C2DF',snow3:'#8E9EC4',roof:'#11162C',win0:'#0B1026',win1:'#FFD86B',warm:'#C98A2B',green:'#5FFA74',red:'#F85149',wood:'#3A2F4E'};
+  var BODY=['#2A3358','#33305A','#263A52','#3A2F4E'],BODYL=['#46538A','#524C8C','#3D5C80','#5E4A7A'],DARK='#1A2040';
+  var P={x:60,tx:null,dir:1,walk:0,enter:-1,stepT:0,jy:0,jv:0},cam=0,keys={l:false,r:false},litFx=null;
+  var seed=7;function rnd(){seed=(seed*16807)%2147483647;return seed/2147483647}
+  var STARS=[];for(var si=0;si<70;si++)STARS.push([rnd(),rnd()*.62,rnd()]);
+  var PINES=[];for(var pi=0;pi<46;pi++)PINES.push([rnd()*1.1,8+Math.round(rnd()*12)]);
+  var FLAKES=[];for(var fi=0;fi<70;fi++)FLAKES.push([rnd(),rnd(),.4+rnd()*.8,rnd()*6.28]);
+  var LP=[];for(var li=0;li<11;li++)LP.push(li===5?null:Math.round((HX[li]+HX[li+1])/2));
+  var CRX=HX.map(function(x){return x+17}),CONF=[];
+  var BULB=['#FFD86B','#F85149','#5FFA74','#59D2F4'],FP=[];
+  var ORN=[[0,-58],[-5,-50],[5,-47],[-8,-40],[1,-39],[9,-36],[-11,-29],[-3,-28],[6,-27],[13,-25],[-14,-18],[10,-17]];
+
+  function resize(){
+    var st=$('stage'),w=st.clientWidth,h=st.clientHeight;
+    S=Math.max(1,Math.floor(h/170));if(w/S<112)S=Math.max(1,Math.floor(w/112));
+    W=Math.ceil(w/S);H=Math.ceil(h/S);GY=H-Math.max(Math.min(40,Math.max(26,Math.round(H*.2))),Math.ceil((barPx+16)/S));
+    uiDirty=true;cv.width=W;cv.height=H;cv.style.width=(W*S)+'px';cv.style.height=(H*S)+'px';g.imageSmoothingEnabled=false;
+  }
+  function R(x,y,w,h,c){g.fillStyle=c;g.fillRect(Math.round(x),Math.round(y),w,h)}
+  function B(x,y,w,h,c){R(x,y,w,h,c);if(w>=10&&h>=10){g.globalAlpha=.18;R(x+w-3,y,3,h,'#05080F');for(var q=y+5;q<y+h-2;q+=6)R(x,q,w,1,'#05080F');g.globalAlpha=.12;R(x,y,1,h,'#fff');g.globalAlpha=1}}
+  function line(x0,y0,x1,y1,c){x0=Math.round(x0);y0=Math.round(y0);x1=Math.round(x1);y1=Math.round(y1);var dx=Math.abs(x1-x0),dy=-Math.abs(y1-y0),sx=x0<x1?1:-1,sy=y0<y1?1:-1,e=dx+dy,n=0;g.fillStyle=c;while(n++<800){g.fillRect(x0,y0,1,1);if(x0===x1&&y0===y1)break;var e2=2*e;if(e2>=dy){e+=dy;x0+=sx}if(e2<=dx){e+=dx;y0+=sy}}}
+  function tri(xc,yTop,hw,ht,c){for(var r=0;r<ht;r++){var w=Math.max(1,Math.round(hw*(r+1)/ht));R(xc-w,yTop+r,2*w,1,c)}}
+  function roof(xc,yTop,hw,ht){tri(xc,yTop-2,hw+3,ht+1,C.snow);tri(xc,yTop+1,hw,ht,C.roof)}
+  function win(x,y,w,h,lit){R(x-1,y-1,w+2,h+2,C.roof);R(x,y,w,h,lit?C.win1:C.win0);if(lit&&w>4)R(x+(w>>1),y,1,h,C.warm);R(x-1,y+h+1,w+2,1,C.snow)}
+  function door(x,w,h,acc,on){R(x-w/2-1,-h-1,w+2,h+1,C.roof);g.globalAlpha=on?1:.5;R(x-w/2,-h,w,h,acc);g.globalAlpha=1;R(x+w/2-2,-(h>>1),1,1,C.snow)}
+  function cap(x,y,w){R(x,y,w,2,C.snow)}
+
+  function emblem(i,x,y,a,blink){ // a 7 by 7 sign for each keeper
+    var gd=C.win1,sn=C.snow3;
+    if(i===0){R(x+1,y+1,5,5,'#F3EBD0');R(x+3,y+1,1,5,C.wood)}
+    else if(i===1){R(x+2,y+1,3,5,gd);R(x+1,y+2,5,3,gd);R(x+3,y+2,1,3,C.warm)}
+    else if(i===2){R(x+3,y,1,7,sn);R(x+1,y+1,2,2,blink?C.green:C.red);R(x+4,y+4,2,2,blink?C.red:C.green)}
+    else if(i===3){R(x+3,y,1,7,gd);R(x,y+3,7,1,gd);R(x+2,y+2,3,3,gd)}
+    else if(i===4){R(x,y+2,3,3,gd);R(x+1,y+3,1,1,'#0B1026');R(x+3,y+3,4,1,gd);R(x+5,y+4,1,2,gd)}
+    else if(i===5){R(x+1,y+1,2,2,C.green);R(x+4,y+1,2,2,C.green);R(x+1,y+2,5,2,C.green);R(x+2,y+4,3,1,C.green);R(x+3,y+5,1,1,C.green)}
+    else if(i===6){R(x+1,y+4,5,2,a);R(x+3,y,1,4,sn);R(x+4,y+1,2,2,C.snow)}
+    else if(i===7){R(x+1,y+1,5,2,sn);R(x+3,y+3,1,4,C.warm)}
+    else if(i===8){R(x+2,y,3,1,sn);R(x+1,y+1,5,4,gd);R(x+2,y+5,3,1,sn)}
+    else if(i===9){R(x+1,y+1,5,5,'#27305A');R(x+3,y+3,1,1,C.green);R(x,y+2,1,1,sn);R(x,y+4,1,1,sn);R(x+6,y+2,1,1,sn);R(x+6,y+4,1,1,sn)}
+    else if(i===10){R(x+1,y,1,7,sn);R(x+2,y,4,3,a)}
+  }
+  function house(i,st,t){ // st: 0 locked, 1 open tonight, 2 lit. Drawn around the door at (0,0), y up is negative.
+    var L=st===2,b=st===0?DARK:(L?BODYL[i%4]:BODY[i%4]),acc=DOORS[i].acc,k,r,blink=RM?true:(Math.floor(t/500)%2===0);
+    if(L){g.globalAlpha=.10;R(-44,0,88,7,C.win1);g.globalAlpha=.08;R(-30,0,60,12,C.win1);g.globalAlpha=1}
+    if(i===0){B(8,-66,5,14,b);cap(7,-68,7);B(-18,-46,36,46,b);roof(0,-66,22,20);win(-13,-36,8,9,L);win(5,-36,8,9,L);win(-3,-56,6,6,L);door(0,10,16,acc,st>0);if(L)smoke(10,-70,t)}
+    else if(i===1){B(-30,-40,60,40,b);roof(0,-58,26,13);R(-33,-44,66,4,C.roof);cap(-33,-46,66);for(k=0;k<4;k++)R([-24,-11,8,21][k],-38,3,38,L?'#7C86B8':'#3B4472');win(-18,-30,5,10,L);win(13,-30,5,10,L);R(-14,-2,28,2,C.snow3);door(0,10,18,acc,st>0)}
+    else if(i===2){R(-34,-62,2,62,C.roof);R(-34,-60,11,3,L?C.green:C.red);R(-36,-54,3,3,L?C.green:C.red);R(-16,-20,3,20,C.roof);R(13,-20,3,20,C.roof);B(-7,-18,14,18,b);B(-20,-44,40,26,b);R(-23,-48,46,4,C.roof);cap(-23,-50,46);win(-16,-40,9,9,L);win(-4,-40,9,9,L);win(8,-40,9,9,L);for(k=0;k<6;k++)R(20+k*3,-18+k*3,4,2,C.roof);door(0,8,14,acc,st>0);B(-48,3,96,1,C.snow3)}
+    else if(i===3){R(-20,-30,40,30,b);for(r=0;r<19;r++){var w3=Math.round(Math.sqrt(361-(18-r)*(18-r)));R(-w3-1,-50+r,2*w3+2,1,r<5?C.snow:C.roof)}R(-2,-48,4,15,L?C.win1:C.win0);R(3,-58,3,11,C.snow3);R(2,-60,5,3,C.snow2);win(-14,-22,6,8,L);win(8,-22,6,8,L);door(0,10,15,acc,st>0)}
+    else if(i===4){B(-28,-52,16,52,b);B(12,-52,16,52,b);for(k=0;k<3;k++){B(-28+k*6,-56,4,4,b);cap(-28+k*6,-58,4);B(12+k*6,-56,4,4,b);cap(12+k*6,-58,4)}B(-12,-36,24,36,b);cap(-12,-38,24);win(-22,-40,4,9,L);win(18,-40,4,9,L);R(-8,-24,16,24,C.roof);R(-6,-26,12,2,C.roof);door(0,12,20,acc,st>0);for(k=0;k<3;k++)B(-4+k*4,-20,1,20,C.roof)}
+    else if(i===5){R(-34,-30,68,30,b);roof(0,-58,38,27);win(-29,-22,8,10,L);win(-17,-22,8,10,L);win(9,-22,8,10,L);win(21,-22,8,10,L);win(-3,-46,6,6,L);door(0,14,18,acc,st>0);R(0,-18,1,18,C.roof);for(k=0;k<11;k++)R(-31+k*6,-29+(k%2),2,2,[C.red,C.green,C.win1][k%3])}
+    else if(i===6){R(12,2,40,6,'#1C2752');R(16,3,10,1,C.snow2);R(34,5,12,1,C.snow2);R(18,-60,2,60,C.roof);R(20,-60,10,6,acc);R(17,-63,4,3,L?C.win1:C.snow3);B(-22,-30,34,30,b);roof(-5,-47,21,16);win(-17,-22,7,8,L);R(26,-6,2,8,C.roof);R(40,-6,2,8,C.roof);R(27,-5,15,4,C.wood);R(29,-7,11,2,C.wood);door(0,9,15,acc,st>0)}
+    else if(i===7){B(22,-56,6,24,b);cap(21,-58,8);B(-30,-34,60,34,b);for(k=0;k<3;k++){for(r=0;r<10;r++){R(-30+k*20,-44+r,(r+1)*2,1,C.roof);R(-30+k*20+(r+1)*2-2,-45+r,2,1,C.snow)}R(-30+k*20,-44,1,10,L?C.win1:C.win0)}win(-25,-26,14,12,L);win(11,-26,12,12,L);door(0,12,18,acc,st>0);if(L)smoke(25,-60,t)}
+    else if(i===8){if(L&&!RM){var sd=Math.floor(t/1400)%2?1:-1;g.globalAlpha=.10;R(sd>0?11:-71,-80,60,9,C.win1);g.globalAlpha=1}B(-12,-12,24,12,b);B(-9,-70,18,70,b);R(-12,-70,24,2,C.roof);R(-11,-80,22,10,L?C.win1:C.win0);R(-12,-81,24,1,C.roof);R(-1,-80,2,10,C.roof);roof(0,-91,13,9);win(-3,-58,6,7,L);win(-3,-38,6,7,L);door(0,8,14,acc,st>0)}
+    else if(i===9){B(-34,-26,68,26,b);R(-36,-29,72,3,C.roof);cap(-36,-31,72);B(-20,-44,40,15,b);R(-22,-47,44,3,C.roof);cap(-22,-49,44);R(10,-66,1,17,C.snow3);R(9,-68,3,3,L&&blink?C.green:C.red);var tk=RM?0:Math.floor(t/700);for(k=0;k<7;k++){if(k===3)continue;win(-31+k*9,-20,5,6,L&&((k+tk)%5!==0))}win(-15,-39,30,6,L);door(0,10,14,acc,st>0)}
+    else if(i===10){var v=G().c[10];
+      if(v===undefined){for(k=0;k<8;k++)R(-28+k*8,-10,2,10,C.wood);R(-28,-7,58,1,C.wood);R(-1,-24,2,24,C.roof);R(-10,-33,20,11,st>0?C.snow:C.snow3);R(-7,-30,14,1,C.roof);B(-7,-27,9,1,C.roof)}
+      else if(v===0){R(-28,-30,56,30,b);roof(0,-52,32,21);R(-11,-24,22,24,C.win1);R(-9,-26,18,2,C.win1);R(0,-24,1,24,C.warm);R(26,-62,1,32,C.roof);R(27,-62,8,5,acc);win(-23,-22,7,9,true);win(16,-22,7,9,true)}
+      else if(v===1){B(-24,-42,48,42,b);R(-27,-46,54,4,C.roof);cap(-27,-48,54);for(k=0;k<3;k++){win(-18+k*14,-36,7,8,true);win(-18+k*14,-22,7,8,k!==1)}door(0,10,14,acc,true)}
+      else{B(-16,-22,32,22,b);cap(-16,-24,32);for(r=0;r<10;r++){R(-5,-74+r*5,10,1,C.snow3);R(-5+(r%2?0:9),-74+r*5,1,5,C.snow3)}R(-5,-74,1,52,C.snow3);R(4,-74,1,52,C.snow3);R(-2,-80,4,6,blink?C.green:'#2E8C45');win(-11,-16,6,7,true);win(5,-16,6,7,true);door(0,8,12,acc,true)}
+    }
+    else{R(-36,-3,72,3,C.snow3);B(-40,-43,80,40,b);R(-43,-47,86,4,C.roof);cap(-43,-49,86);B(-10,-80,20,34,b);R(-6,-74,12,12,C.roof);R(-5,-73,10,10,L?C.win1:C.snow2);R(0,-72,1,5,C.roof);R(0,-68,3,1,C.roof);roof(0,-94,13,13);R(0,-108,1,13,C.snow3);R(1,-108,9,5,C.green);for(k=0;k<6;k++)R(-34+k*13,-41,3,38,L?'#7C86B8':(st?'#3B4472':'#232A50'));win(-28,-34,6,11,L);win(-15,-34,6,11,L);win(10,-34,6,11,L);win(23,-34,6,11,L);door(0,16,22,acc,st>0);R(0,-25,1,22,C.roof)}
+    if(L&&(i!==10||G().c[10]===1)){R(-2,-13,4,4,'#1E7A3C');R(-1,-12,2,2,acc);R(1,-13,1,1,C.red)}
+    if(L&&i<11&&(i!==10||G().c[10]!==undefined)){R(11,-25,1,3,C.roof);R(7,-22,9,9,acc);R(8,-21,7,7,'#0B1026');emblem(i,8,-21,acc,blink)}
+    R(-27,-1,11,1,C.snow);R(15,-1,10,1,C.snow);
+    if(st===1){R(12,-15,1,15,C.roof);R(10,-19,5,5,C.roof);R(11,-18,3,3,blink?C.green:'#2E8C45');
+      var by=-TOPS[i]-12+(RM?0:Math.round(Math.sin(t/260)*2));R(-3,by,7,2,C.green);R(-2,by+2,5,1,C.green);R(-1,by+3,3,1,C.green);R(0,by+4,1,1,C.green)}
+  }
+  function smoke(x,y,t){if(RM)return;for(var k=0;k<3;k++){var p=((t/1600)+k/3)%1;g.globalAlpha=.5*(1-p);R(x+Math.round(Math.sin(p*5+k)*3),y-Math.round(p*18),3,3,C.snow2)}g.globalAlpha=1}
+  function tree(){
+    R(-2,-8,4,8,C.wood);var tiers=[[0,-70,8,14],[0,-60,13,16],[0,-48,17,18],[0,-34,21,22]];
+    tiers.forEach(function(a){tri(a[0],a[1]-1,a[2]+1,a[3],C.snow);tri(a[0],a[1]+1,a[2],a[3],'#17422F')});
+    for(var i=0;i<12;i++)if(state.opened[i]){var o=ORN[i];R(o[0]-1,o[1]-1,3,3,state.ontime[i]?C.win1:C.star);R(o[0],o[1]-1,1,1,'#fff')}
+    [[-29,openedCount()>=3,C.red],[-21,ontimeCount()>=8,'#6F64FF'],[19,qual(),C.green]].forEach(function(a){var x=a[0],on=a[1],c=on?a[2]:'#3B4472',wc=on?'#fff':'#6470A0';R(x,-10,3,7,c);R(x,-4,6,4,c);R(x-1,-12,5,2,wc)});
+    var q=qual();R(-1,-78,3,7,q?C.win1:C.snow3);R(-3,-76,7,3,q?C.win1:C.snow3);
+  }
+  function person(x,gy,u,col,frame,dir){ // 6u wide, 14u tall. frame 0..3: stand, step, stand, other step
+    var top=gy-14*u,f=frame|0,st=col.st||0;
+    if(st===0)R(x-u,top-2*u,2*u,2*u,col.bob);
+    else if(st===2){R(x-2*u,top-3*u,4*u,3*u,col.hat);R(x-2*u,top-u,4*u,u,col.bob)}
+    R(x-3*u,top,6*u,2*u,col.hat);if(st===1)R(x-4*u,top+u,8*u,u,col.hat);
+    R(x-2*u,top+2*u,4*u,3*u,col.skin);R(x+(dir>0?0:-u),top+3*u,u,u,'#1B1A22');
+    R(x-3*u,top+5*u,6*u,u,col.scarf);R(x-(dir>0?3*u:-2*u),top+6*u,u,2*u,col.scarf);
+    R(x-3*u,top+6*u,6*u,5*u,col.coat);
+    R(x-4*u,top+6*u+(f===1?u:0),u,3*u,col.coat);R(x+3*u,top+6*u+(f===3?u:0),u,3*u,col.coat);
+    R(x-3*u,top+11*u,2*u,(f===1?2:3)*u,col.legs);R(x+u,top+11*u,2*u,(f===3?2:3)*u,col.legs);
+  }
+  function giftBox(x,c,t){var rb=c===C.win1?C.red:C.win1;R(x-4,GY-6,8,6,c);R(x-1,GY-6,2,6,rb);R(x-4,GY-4,8,1,rb);R(x-2,GY-8,2,2,rb);R(x,GY-8,2,2,rb);if(RM||Math.floor(t/400)%2){R(x+5,GY-10,1,3,'#fff');R(x+4,GY-9,3,1,'#fff')}}
+  var ME={st:0,hat:'#3D5C80',bob:'#3D5C80',skin:'#F0C9A8',scarf:'#5FFA74',coat:'#C2452D',legs:'#1B1A22'};
+  var MEH={st:0,hat:'#D63A2E',bob:'#FFFFFF',skin:'#F0C9A8',scarf:'#5FFA74',coat:'#C2452D',legs:'#1B1A22'};
+  function meCol(){return state.crown?MEH:ME}
+
+  function drawStreet(t){
+    var k,x,bands=C.sky.length;
+    for(k=0;k<bands;k++)R(0,Math.floor(GY*k/bands),W,Math.ceil(GY/bands)+1,C.sky[k]);
+    for(k=1;k<bands;k++){var yb=Math.floor(GY*k/bands);g.fillStyle=C.sky[k];for(x=0;x<W;x+=2){g.fillRect(x+1,yb-1,1,1);if(x%4===0)g.fillRect(x,yb-2,1,1)}g.fillStyle=C.sky[k-1];for(x=2;x<W;x+=4)g.fillRect(x,yb,1,1)}
+    if(G().finalSeen){for(x=0;x<W;x+=2){var ay=GY*.2+Math.sin((x+cam*.05)*.045+(RM?0:t/2600))*8+Math.sin(x*.11+(RM?0:t/1700))*3;g.globalAlpha=.09;R(x,ay,2,16,C.green);g.globalAlpha=.15;R(x,ay+5,2,5,C.green)}g.globalAlpha=1}
+    STARS.forEach(function(s){var sx=((s[0]*W*1.6-cam*.04)%W+W)%W,tw=RM?1:(.5+.5*Math.sin(t/900+s[2]*40));g.globalAlpha=.35+.65*tw*s[2];R(sx,s[1]*GY,1,1,C.star)});g.globalAlpha=1;
+    var mx=W-34-(cam*.02);R(mx,32,10,10,C.moon);R(mx+1,31,8,12,C.moon);R(mx-1,33,12,8,C.moon);R(mx+5,34,3,3,'#D9CFAE');
+    for(x=0;x<W;x++){var wx=x+cam*.2,hh=18+Math.sin(wx*.021)*9+Math.sin(wx*.053+2)*5;R(x,GY-hh,1,hh,C.hill)}
+    PINES.forEach(function(p){var px=Math.round(p[0]*WORLD*.6-cam*.5);if(px<-20||px>W+20)return;var hgt=p[1]+10;R(px-1,GY-4,2,4,C.pine);tri(px,GY-hgt-2,(hgt>>1),hgt,C.pine);R(px-1,GY-hgt-2,2,2,C.pineS)});
+    R(0,GY,W,H-GY,C.snow);R(0,GY,W,1,'#fff');R(0,GY+5,W,2,C.snow2);for(x=-(Math.round(cam)%24);x<W;x+=24)R(x,GY+6,12,1,C.snow3);R(0,GY+14,W,H-GY-14,C.snow2);
+    var rel=released();
+    for(k=0;k<12;k++){if(!isLit(k))continue;var hx=HX[k]-cam;if(hx<-150||hx>W+150)continue;
+      if(k>0&&LP[k-1]!==null)garland(LP[k-1]-cam,GY-28,hx-14,GY-38,t);
+      if(k<11&&LP[k]!==null)garland(hx+14,GY-38,LP[k]-cam,GY-28,t)}
+    for(k=0;k<12;k++){var sx2=Math.round(HX[k]-cam);if(sx2<-70||sx2>W+70)continue;
+      var st=(isLit(k)&&state.holdLit!==k)?2:(k<rel?1:0);if(litFx&&litFx.i===k&&!RM){var e=t-litFx.t;if(e<700)st=(Math.floor(e/110)%2)?2:1;else litFx=null}
+      g.save();g.translate(sx2,GY);house(k,st,t);g.restore()}
+    var tx=Math.round(TREEX-cam);if(tx>-40&&tx<W+40){g.save();g.translate(tx,GY);tree();g.restore()}
+    for(k=0;k<11;k++){if(LP[k]===null)continue;var lx=Math.round(LP[k]-cam);if(lx<-14||lx>W+14)continue;var lon=isLit(k)||isLit(k+1);
+      if(lon){g.globalAlpha=.10;R(lx-4,GY-33,9,9,C.win1);R(lx-7,GY-31,15,5,C.win1);R(lx-2,GY-36,5,15,C.win1);g.globalAlpha=.08;R(lx-12,GY,25,4,C.win1);R(lx-7,GY,15,7,C.win1);g.globalAlpha=1}
+      R(lx,GY-26,1,26,C.roof);R(lx-1,GY-2,3,2,C.roof);R(lx-2,GY-31,5,5,C.roof);R(lx-1,GY-30,3,3,lon?C.win1:'#2B3868');R(lx-3,GY-32,7,1,C.snow)}
+    var smx=Math.round(TREEX+40-cam);if(smx>-12&&smx<W+12){R(smx-5,GY-7,11,8,C.snow);R(smx-4,GY-12,9,6,C.snow);R(smx-3,GY-17,7,5,C.snow);R(smx-3,GY-19,7,2,C.roof);R(smx-2,GY-22,5,3,C.roof);R(smx-2,GY-16,1,1,C.roof);R(smx+1,GY-16,1,1,C.roof);R(smx,GY-15,3,1,'#FF965E');R(smx-4,GY-13,9,1,C.green);R(smx+3,GY-12,1,3,C.green);R(smx,GY-9,1,1,C.roof);R(smx,GY-6,1,1,C.roof)}
+    for(k=1;k<rel;k++){if(state.crackers[k]||!isLit(k)||state.holdLit===k)continue;var kx=Math.round(CRX[k]-cam);if(kx<-8||kx>W+8)continue;giftBox(kx,BULB[(k+3)%4],t)}
+    if(wcOn())giftBox(Math.round(state.wcx-cam),'#59D2F4',t);
+    FP.forEach(function(f){var age=(t-f[1])/9000;if(age<1&&age>=0){g.globalAlpha=.6*(1-age);R(f[0]-cam,GY+2+f[2],2,1,C.snow3)}});g.globalAlpha=1;
+    if(state.screen==='street'){var moving=keys.l||keys.r||P.tx!==null,ppx=Math.round(P.x-cam);g.globalAlpha=.3;R(ppx-4,GY+1,9,2,'#3B4A78');g.globalAlpha=1;person(ppx,GY+1-Math.round(P.jy),1,meCol(),P.jy>0?1:(moving?Math.floor(P.walk*9)%4:0),P.dir);
+      if(state.crown){var ct=GY+1-Math.round(P.jy)-14;R(ppx-3,ct+1,6,1,'#fff')}}
+    CONF.forEach(function(cf){g.globalAlpha=Math.min(1,cf.l*2);R(cf.x-cam,cf.y,2,2,cf.c)});g.globalAlpha=1;
+    if(!RM)for(var ps=0;ps<1;ps++)FLAKES.forEach(function(f){var fy=((f[1]+ps*.27+t/9000*f[2])%1)*H,fx=((f[0]*W+ps*41+Math.sin(t/1300+f[3])*6-cam*.3*f[2])%W+W)%W;g.globalAlpha=.5+.5*f[2]*.6;R(fx,fy,f[2]>.9?2:1,f[2]>.9?2:1,'#fff')});g.globalAlpha=1;
+  }
+  function drawInside(t){
+    var sc=state.sc,i=sc.i,d=DOORS[i],lit=sc.phase!=='ask'&&sc.phase!=='meet'&&(sc.phase!=='hall'||played()>0);
+    if(uiDirty){uiDirty=false;var crr=cv.getBoundingClientRect(),bb=document.querySelector('#ui .bubble'),oo=document.querySelector('#ui .choices');roomTop=bb?Math.max(0,(bb.getBoundingClientRect().bottom-crr.top)/S):0;roomH=oo?(oo.getBoundingClientRect().top-crr.top)/S:H-Math.ceil((barPx+6)/S)}
+    var av=roomH-roomTop,u=av>=80?4:(av>=60?3:2),fy=Math.round(roomH)-2*u-5,cx=W>>1,k;
+    R(0,0,W,H,lit?'#3D3350':'#151B38');
+    g.globalAlpha=lit?.12:.06;for(var yy=4;yy<fy-14;yy+=8)for(var xx=((yy>>3)%2)*4;xx<W;xx+=8)R(xx,yy,1,1,d.acc);g.globalAlpha=1;
+    R(0,fy-12,W,12,lit?'#55436A':'#1D2446');
+    g.globalAlpha=lit?.55:.25;R(0,fy-14,W,2,d.acc);g.globalAlpha=1;
+    R(0,fy,W,H-fy,lit?'#7A5540':'#20284C');for(k=0;k<H-fy;k+=7)R(0,fy+k,W,1,lit?'#5E3F30':'#181F40');
+    g.globalAlpha=lit?.55:.3;R(cx-32,fy+3,64,6,d.acc);g.globalAlpha=1;R(cx-32,fy+3,64,1,C.roof);
+    var wx=cx-15;R(wx-2,fy-52,34,28,C.roof);R(wx,fy-50,30,24,'#0C122B');R(wx+14,fy-50,2,24,C.roof);R(wx,fy-39,30,2,C.roof);R(wx+5,fy-45,1,1,C.star);R(wx+22,fy-33,1,1,C.star);R(wx-2,fy-24,34,2,C.snow);
+    R(cx,0,1,10,C.roof);R(cx-3,10,7,4,lit?C.win1:'#3B4472');if(lit){g.globalAlpha=.16;R(cx-7,8,15,8,C.win1);g.globalAlpha=.07;R(cx-14,4,29,16,C.win1);g.globalAlpha=1}
+    if(W>150){R(10,fy-44,28,2,C.wood);for(k=0;k<6;k++)R(12+k*4,fy-51+(k%3),3,7-(k%3),[d.acc,C.snow3,C.red,C.win1,C.green,C.snow2][k]);R(W-38,fy-50,22,16,C.roof);R(W-36,fy-48,18,12,lit?'#27305A':'#11162C');tri(W-27,fy-45,6,7,C.snow2)}
+    var ps=(i<11&&av>=80)?2:1;if(ps>1){g.save();g.translate(cx,fy);g.scale(ps,ps);prop(i,0,0,lit,t);g.restore()}else prop(i,cx,fy,lit,t);
+    var gap=Math.round(W*.18),ku=(14*(u+1)+8<=av)?u+1:u,kx=cx+gap,shake=sc.phase==='reply'&&sc.just&&!sc.handed;
+    g.globalAlpha=.1;tri(kx,Math.round(roomTop),7*ku,Math.max(4,Math.round(fy+2*u-roomTop)),C.win1);g.globalAlpha=.25;R(kx-7*ku,fy+2*u-1,14*ku,3,C.win1);g.globalAlpha=1;
+    if(i===11&&sc.phase==='hall'){ // everyone you visited is here; the houses you lit stand in the light
+      var cu=Math.max(1,Math.min(u,Math.floor((W-16)/80))),x0=cx-Math.round(9*8*cu/2),cy=fy+2*u-3*cu,ck;
+      for(ck=1;ck<=10;ck++){var cxk=x0+(ck-1)*8*cu,on=G().c[ck]!==undefined;
+        if(on){g.globalAlpha=.3;R(cxk-4*cu,cy-1,8*cu,2,C.win1);g.globalAlpha=1;person(cxk,cy,cu,keeperCol(ck),0,-1)}
+        else person(cxk,cy,cu,{st:1+(ck%2),hat:'#1D2446',bob:'#1D2446',skin:'#1D2446',scarf:'#1D2446',coat:'#1D2446',legs:'#161C3A'},0,-1)}
+    }
+    var px=shake?kx-3*ku-7*u:cx-gap;
+    person(px,fy+2*u,u,meCol(),0,1);
+    if(state.crown)R(px-3*u,fy+2*u-13*u,6*u,u,'#fff');
+    person(kx,fy+2*u,ku,keeperCol(i),0,-1);
+    if(sc.phase==='reply'&&i<11&&G().c[i]!==undefined){ // a small reaction to the answer you gave
+      var le=DOORS[i].opts[G().c[i]].l,e=u>=3?2:1,ex=kx+4*ku+2,ey=fy+2*u-13*ku;
+      R(ex,ey,9*e,8*e,'#F3EBD0');R(ex-e,ey+5*e,e,e,'#F3EBD0');
+      if(le==='o'){R(ex+4*e,ey+e,e,6*e,'#C98A2B');R(ex+e,ey+4*e,7*e,e,'#C98A2B');R(ex+3*e,ey+3*e,3*e,3*e,'#FFD86B')}
+      else if(le==='s'){R(ex+e,ey+4*e,e,e,'#3b2f8f');R(ex+4*e,ey+4*e,e,e,'#3b2f8f');R(ex+7*e,ey+4*e,e,e,'#3b2f8f')}
+      else{R(ex+4*e,ey+e,e,4*e,'#D63A2E');R(ex+4*e,ey+6*e,e,e,'#D63A2E')}
+    }
+    if(shake){ // two arms meet in the middle; they bob for a moment after the answer, then hold still
+      var dy=(!RM&&t-(sc.at||0)<1500)?(Math.floor((t-(sc.at||0))/160)%2)*u:0,ay=fy+2*u-7*u+dy,a0=px+3*u,a1=kx-3*ku,mid=Math.round((a0+a1)/2);
+      R(a0,ay,mid-a0-u,u,meCol().coat);R(mid+u,ay,a1-mid-u,u,keeperCol(i).coat||'#33305A');R(mid-u,ay,2*u,u,'#F0C9A8');
+    }
+  }
+  function prop(i,x,fy,L,t){ // one small object per house, between the two people
+    var a=DOORS[i].acc,w=C.wood,m=C.snow3,k;
+    if(i===0){R(x-12,fy-10,24,3,w);R(x-10,fy-7,2,7,w);R(x+8,fy-7,2,7,w);R(x-5,fy-14,10,4,'#F3EBD0');R(x-3,fy-13,6,1,w)}
+    else if(i===1){R(x-1,fy-22,2,22,m);R(x-12,fy-22,24,2,m);R(x-13,fy-20,1,6,m);R(x+12,fy-20,1,4,m);R(x-16,fy-14,7,2,a);R(x+9,fy-16,7,2,a);R(x-5,fy-2,10,2,m)}
+    else if(i===2){for(k=0;k<4;k++){R(x-11+k*7,fy-16+(L&&k%2?4:0),2,16-(L&&k%2?4:0),m);R(x-12+k*7,fy-18+(L&&k%2?4:0),4,3,[C.red,a,C.green,a][k])}R(x-14,fy-2,28,2,w)}
+    else if(i===3){R(x-1,fy-12,2,12,m);R(x-6,fy-2,12,2,m);for(k=0;k<7;k++)R(x-8+k*2,fy-13-k,4,3,k>4?a:m)}
+    else if(i===4){for(k=0;k<5;k++)R(x-10+k*5,fy-22,1,22,m);R(x-10,fy-22,21,1,m);R(x-10,fy-11,21,1,m);R(x-3,fy-8,3,3,a);R(x,fy-7,5,1,a)}
+    else if(i===5){R(x-18,fy-9,36,3,w);R(x-16,fy-6,2,6,w);R(x+14,fy-6,2,6,w);for(k=0;k<4;k++)R(x-13+k*8,fy-12,3,3,[a,C.win1,C.red,C.green][k])}
+    else if(i===6){R(x-1,fy-10,2,10,w);for(k=0;k<8;k++){var an=k*Math.PI/4+(L&&!RM?t/900:0);R(x+Math.round(Math.cos(an)*7)-1,fy-17+Math.round(Math.sin(an)*7)-1,2,2,a)}R(x-2,fy-19,4,4,w)}
+    else if(i===7){R(x-10,fy-8,20,3,m);R(x-4,fy-5,8,5,m);R(x-12,fy-10,6,2,m);R(x+2,fy-14,2,6,w);R(x-1,fy-17,8,4,a)}
+    else if(i===8){R(x-10,fy-24,20,2,w);R(x-1,fy-22,2,3,w);R(x-5,fy-19,10,7,L?C.win1:a);R(x-7,fy-12,14,2,L?C.win1:a);R(x-1,fy-10,2,2,m)}
+    else if(i===9){R(x-9,fy-24,18,24,'#11162C');for(k=0;k<5;k++){R(x-7,fy-22+k*4,14,2,'#27305A');R(x-6+((k*5+(RM?0:Math.floor(t/300)))%11),fy-22+k*4,2,2,L?C.green:C.red)}}
+    else if(i===10){R(x-8,fy-22,16,13,'#2A4A8C');R(x-6,fy-20,12,1,C.snow);R(x-6,fy-17,7,1,C.snow);R(x-6,fy-14,10,1,C.snow);R(x-7,fy-9,1,9,w);R(x+6,fy-9,1,9,w);R(x,fy-9,1,9,w)}
+    else{R(x-6,fy-12,12,12,w);R(x-8,fy-14,16,2,w);R(x-3,fy-9,6,4,a);for(k=0;k<3;k++){R(x-40+k*36,fy-58,10,16,a);tri(x-35+k*36,fy-42,5,4,L?'#3D3350':'#151B38')}}
+  }
+  function keeperCol(i){if(i===11)i=0;var a=DOORS[i].acc;return {st:1+(i%2),hat:a,bob:'#DCE6F5',skin:i===9?'#B4C2DF':['#E8B894','#C98F6B','#F0C9A8','#8D5B3F'][i%4],scarf:'#DCE6F5',coat:i===9?'#4A5480':['#2A3358','#3A2F4E','#263A52'][i%3],legs:'#11162C'}}
+  var PORT={};
+  function portrait(i){if(PORT[i])return PORT[i];var c=document.createElement('canvas');c.width=16;c.height=16;var old=g;g=c.getContext('2d');R(0,0,16,16,'#151B38');g.globalAlpha=.3;R(0,0,16,16,DOORS[i].acc);g.globalAlpha=1;person(8,34,2,keeperCol(i),0,-1);g=old;return PORT[i]=c.toDataURL()}
+  function garland(x0,y0,x1,y1,t){var n=Math.max(1,Math.abs(x1-x0)|0);for(var s=0;s<=n;s++){var x=x0+(x1-x0)*s/n,y=y0+(y1-y0)*s/n+Math.sin(Math.PI*s/n)*5;R(x,y,1,1,C.roof);if(s%5===2){var on=RM||((Math.floor(t/450)+s)%3!==0);g.globalAlpha=on?1:.35;R(x-1,y+1,2,2,BULB[(s/5|0)%4]);g.globalAlpha=1}}}
+
+  /* ---------- journey beats ---------- */
+  var banT=0,cardTok=0;
+  var banT=0;
+  function recap(){
+    if(!state.started||state.screen!=='street'||!litCount()||state.lastLit===undefined)return;
+    var rel=released(),left=12-rel,k=state.lastLit,line=(k<11?DOORS[k].keeper+' voted with you. ':'')+litCount()+' of 12 houses lit'+(left>0?', '+left+(left===1?' night':' nights')+' until the vote.':rel===12&&!G().finalSeen?'. The vote is tonight.':'.');
+    say('Previously: '+line);banner('Previously',line,5200);
+  }
+  function banner(a,b,ms){var el=$('banner');el.innerHTML='<b>'+esc(a)+'</b><span>'+esc(b)+'</span>';el.hidden=false;clearTimeout(banT);banT=setTimeout(function(){el.hidden=true},ms||2400)}
+  function flash(){var f=$('flash');f.classList.remove('go');void f.offsetWidth;f.classList.add('go')}
+  function nightBanner(){return;
+    var rel=released(),n=nextReady();
+    if(!rel){banner('The street is quiet','The first door opens Dec 8');return}
+    banner('Night '+rel+' of 12',n>=0?DOORS[n].name+' is waiting':(rel<12?DOORS[rel].name+' opens '+DOORS[rel].lbl:'The street is lit'));
+  }
+  function rewardLine(){
+    var n=openedCount(),ot=ontimeCount(),left=12-released()+DOORS.filter(function(d,i){return d.d===today.value&&!state.opened[i]}).length,need;
+    if(n<3){need=3-n;return need+' more '+(need===1?'door':'doors')+' until your first surprise.'}
+    if(ot<8&&ot+left>=8){need=8-ot;return need+' more on-date '+(need===1?'door':'doors')+' until the next surprise.'}
+    if(ot>=8&&ot<12&&ot+left>=12){need=12-ot;return need+' more on-date '+(need===1?'door':'doors')+' until the big one.'}
+    return '';
+  }
+  function crackerCount(){return Object.keys(state.crackers).length}
+  // One bonus cracker lies at the player's feet on their first visit. It is optional and not one of the twelve.
+  var WELCOME=['How does every good street begin?','git init.'];
+  function wcOn(){return !!state.wcx&&!state.wcPulled&&litCount()===0&&released()>0&&!closed()}
+  function burst(x){for(var q=0;q<22;q++)CONF.push({x:x,y:GY-4,vx:(Math.random()-.5)*110,vy:-40-Math.random()*90,l:.8+Math.random()*.6,c:BULB[q%4]});beep(900,.04,'square',.06,0);beep(180,.14,'sawtooth',.05,.03)}
+  function pullWelcome(){
+    state.wcPulled=true;burst(state.wcx);
+    addLog('present_opened','present 1 of 12 · welcome present · Santa hat · '+who()+' · not scored');say('You opened the welcome present.');
+    pushModal({icon:'gift',col:'#59D2F4',kicker:'Present 1 of 12. The tag reads',title:WELCOME[0],em:WELCOME[1]});
+    if(!state.crown)crownModal();
+  }
+  function pullCracker(i){
+    state.crackers[i]=true;burst(CRX[i]);
+    var pn=crackerCount()+(state.wcPulled?1:0);
+    addLog('present_opened','present '+pn+' of 12 · '+GIFTS[i][0]+' · '+who()+' · not scored');say('Inside the present: '+GIFTS[i][0].charAt(0).toLowerCase()+GIFTS[i][0].slice(1)+'.');
+    pushModal({icon:'gift',col:BULB[(i+3)%4],kicker:'Present '+pn+' of 12. The tag reads',title:CRACK[i][0],em:CRACK[i][1],pic:'g'+i,picT:'Inside: '+GIFTS[i][0].charAt(0).toLowerCase()+GIFTS[i][0].slice(1),body:GIFTS[i][1]});
+    if(!state.crown)crownModal();
+  }
+  function nightNote(){
+    var nx=nextReady(),rel=released(),msg,rw=rewardLine();
+    if(nx>=0&&nx<11)msg='Another door is open tonight: '+DOORS[nx].name+'.';
+    else if(nx===11)msg='The Town Hall is open, and the all-hands is waiting for you.';
+    else if(rel<12)msg="That is tonight's door done. "+DOORS[rel].name+' opens '+DOORS[rel].lbl+'.';
+    else msg='Every door on the street has been opened.';
+    return '<p class="note">'+esc(msg)+(rw?' '+esc(rw):'')+'</p>';
+  }
+
+  function draw(t){if(state.screen==='inside')drawInside(t);else drawStreet(t)}
+
+  /* ---------- movement ---------- */
+  function near(){for(var i=0;i<12;i++)if(Math.abs(P.x-HX[i])<=9)return i;return -1}
+  function spawn(){var n=nextReady(),i=n>=0?n:Math.max(0,Math.min(11,released()-1));P.x=Math.max(24,HX[i]-52);P.tx=null;P.enter=-1;P.dir=1;cam=Math.max(0,Math.min(WORLD-W,P.x-W/2))}
+  function walkTo(x,enterI){P.tx=Math.max(20,Math.min(WORLD-20,x));P.enter=(enterI===undefined?-1:enterI)}
+  function update(dt,t){
+    if(state.screen==='street'){
+      var v=0;
+      if(state.modals.length||state.bm||state.terms){keys.l=keys.r=false;P.tx=null;P.enter=-1}
+      if(keys.l||keys.r){P.tx=null;P.enter=-1;v=(keys.r?1:0)-(keys.l?1:0);v*=105}
+      else if(P.tx!==null){var dx=P.tx-P.x,sp=RM?400:130;if(Math.abs(dx)<=Math.max(1.5,sp*dt)){P.x=P.tx;P.tx=null;var e=P.enter;P.enter=-1;if(e>=0)tryEnter(e)}else v=(dx>0?1:-1)*sp}
+      var px0=P.x;
+      if(v){P.dir=v>0?1:-1;P.x=Math.max(20,Math.min(WORLD-20,P.x+v*dt));P.walk+=dt;P.stepT+=dt;if(Math.abs(P.x-(P.fx||0))>5){P.fx=P.x;FP.push([P.x,t,FP.length%2]);if(FP.length>60)FP.shift()}if(P.stepT>.26){P.stepT=0;sStep()}if(!state.walked){state.walked=true}}
+      if(v&&(keys.l||keys.r))for(var ei=0,er=released();ei<er;ei++)if(!isLit(ei)&&px0!==HX[ei]&&(px0-HX[ei])*(P.x-HX[ei])<=0){keys.l=keys.r=false;tryEnter(ei);break}
+      if(P.enter<0&&wcOn()&&Math.abs(P.x-state.wcx)<5)pullWelcome();
+      else if(P.enter<0)for(var ci=1,cr=released();ci<cr;ci++)if(!state.crackers[ci]&&isLit(ci)&&Math.abs(P.x-CRX[ci])<5){pullCracker(ci);break}
+      for(var qi=CONF.length-1;qi>=0;qi--){var cf=CONF[qi];cf.x+=cf.vx*dt;cf.y+=cf.vy*dt;cf.vy+=150*dt;cf.l-=dt;if(cf.l<=0)CONF.splice(qi,1)}
+      if(P.jy>0){P.jy+=P.jv*dt;P.jv-=340*dt;if(P.jy<=0){P.jy=0;P.jv=0}}
+      var target=Math.max(0,Math.min(Math.max(0,WORLD-W),P.x-W/2));cam+=(target-cam)*Math.min(1,dt*(RM?60:7));
+    }else if(state.screen==='title'){
+      var span=Math.max(0,Math.min(WORLD-W,HX[4]-W/2));cam=RM?0:(Math.sin(t/14000)*.5+.5)*span;
+    }
+    hud();
+  }
+  var hudKey='',uiDirty=true,roomH=200,roomTop=0,barPx=84,entering=false,uiAt=0;
+  function hud(){
+    var on=state.started&&state.screen!=='title'&&!(state.screen==='inside'&&state.sc.phase==='final'),h=$('hud'),st=$('stage');
+    if(h.hidden===on){h.hidden=!on;st.classList.toggle('hasbar',on);uiDirty=true}
+    if(!on){hudKey='';return}
+    var a=nextAction(),e=earned(),rel=released(),lc=litCount();
+    var key=[closed(),state.screen,state.sc?state.sc.phase+state.sc.i:'',state.modals.length,a?a.l:'',lc,e.join(),state.msgs.length,today.value,openedCount(),ontimeCount(),crackerCount(),state.crown?1:0].join('|');
+    if(key===hudKey)return;hudKey=key;
+    var need=[3,8,12],have=[openedCount(),ontimeCount(),ontimeCount()];
+    var left=closed()?0:(12-rel)+DOORS.filter(function(d,q){return q<rel&&onDate(q)&&!state.opened[q]}).length,reach=[!closed()||have[0]>=3,have[1]+left>=8,have[2]+left>=12];
+    $('prog').innerHTML='<span>'+(closed()?'The game has closed':'Night '+Math.max(1,rel)+' of 12')+'</span><span class="pips" title="'+lc+' of 12 houses lit">'+DOORS.map(function(d,i){return '<i class="'+(isLit(i)?'on':(onDate(i)&&!closed()?'now':''))+'"></i>'}).join('')+'</span><span>'+lc+' of 12 lit</span><span class="pz">'+e.map(function(on,k){return '<span class="'+(on?'on':(reach[k]?'':'off'))+'"><img src="'+ico('stocking',on?PCOL[k]:'#56608F')+'" alt=""><div class="tx"><b>'+(on?'Filled':(reach[k]?Math.min(have[k],need[k])+' / '+need[k]:'Out of reach'))+'</b><em>'+['Any 3 houses','8 on their day','All 12 on their day'][k]+'</em></div></span>'}).join('')+'</span><span class="gf" aria-label="Presents opened">'+pres().map(function(x){return x.on?'<img src="'+x.src+'" alt="'+esc(x.n)+'" title="'+esc(x.n)+'">':'<img class="no" src="'+ico('gift','#3B4472')+'" alt="">'}).join('')+'</span>';
+    var pgh=$('prog').offsetHeight;if(pgh)st.style.setProperty('--prog',pgh+'px');
+    $('msgs').innerHTML=state.msgs.slice(-3).map(function(m){return '<div>'+esc(m)+'</div>'}).join('');
+    $('keys').innerHTML=state.screen==='street'?'<span><kbd data-k="ArrowLeft">&larr;</kbd><kbd data-k="ArrowRight">&rarr;</kbd> walk</span><span><kbd data-k=" ">Space</kbd> jump</span><span><kbd data-k="l">L</kbd> log</span>':(state.sc.phase==='ask'?'<span><kbd data-k="1">1</kbd><kbd data-k="2">2</kbd><kbd data-k="3">3</kbd> answer</span>':'')+'<span><kbd data-k="Escape">Esc</kbd> leave</span><span><kbd data-k="l">L</kbd> log</span>';
+    var b=$('actBtn');b.disabled=!(a&&a.f);b.innerHTML=esc(a?a.l:'')+(a&&a.f?'<kbd class="kh">Enter</kbd>':'');
+    var bh=$('bar').offsetHeight;if(bh&&Math.abs(bh-barPx)>2){barPx=bh;st.style.setProperty('--bar',bh+'px');resize()}
+  }
+
+  /* ---------- screens ---------- */
+  function fade(cb){var f=$('fade');if(RM){cb();return}f.classList.add('on');setTimeout(function(){cb();setTimeout(function(){f.classList.remove('on')},60)},210)}
+  function tryEnter(i){
+    if(state.screen!=='street'||entering)return;
+    if(state.modals.length)return;
+    if(closed()&&!isLit(i)){say('The game closed on 24 December. Your log and your stockings are still here.');toast('The game closed on 24 December','n');return}
+    if(i>=released()){say(DOORS[i].name+' opens '+DOORS[i].lbl+'.');toast(DOORS[i].name+' opens '+DOORS[i].lbl,'n');return}
+    say('You step into '+DOORS[i].name+'.');
+    cardTok++;P.tx=null;P.enter=-1;P.x=HX[i];state.card=null;$('banner').hidden=true;
+    if(!state.visited[i]){state.visited[i]=true;addLog('door_open','door '+(i+1)+' · '+DOORS[i].name+' · '+who()+' · not scored, does not count until answered')}
+    sChime();
+    entering=true;fade(function(){entering=false;uiAt=performance.now();state.screen='inside';state.sc={i:i,phase:DOORS[i].final?(G().finalSeen?'final':'hall'):(G().c[i]!==undefined?'reply':'meet')};renderUI()});
+  }
+  function markOpen(i){
+    state.opened[i]=true;state.lastLit=i;if(onDate(i))state.ontime[i]=true;
+    addLog('door_lit','door '+(i+1)+' · '+DOORS[i].name+' · '+who()+' · campaign member status "Advent: door '+(i+1)+'" · not scored'+(DOORS[i].d<today.value?' · opened late':''));
+    var n=openedCount();
+    if(n===3){addLog('reward_unlocked','first surprise: $30 Aiven credits · '+who()+' · any 3 doors');state.pending.push(0)}
+    if(ontimeCount()===8&&state.ontime[i]){addLog('reward_unlocked','second surprise: $50 Aiven credits · '+who()+' · 8 doors opened on the day');state.pending.push(1)}
+    if(qual()&&!state.creditLogged){state.creditLogged=true;addLog('reward_unlocked','final surprise: $20 gift card via Reachdesk · '+who()+' · '+ontimeCount()+' doors opened on the day');if(i!==11)state.pending.push(2)} // at the Town Hall the congratulations screen shows it, so no second pop-up
+    renderTop();
+  }
+  function leave(){
+    if(!state.sc)return;
+    var i=state.sc.i,just=state.sc.just;
+    fade(function(){state.screen='street';state.sc=null;P.x=HX[i];P.dir=1;cam=Math.max(0,Math.min(Math.max(0,WORLD-W),P.x-W/2));
+      if(just){
+        var late=!state.ontime[i];say((i<11?DOORS[i].name+' is lit. '+DOORS[i].keeper+' votes with you. ':'The street is lit. ')+litCount()+' of 12 houses lit.'+(late?' Lit after its day, so it counts toward the first stocking only.':'')+(i===10?' Look at the Empty Plot: your choice is going up.':''));
+        if(i<11){ // the card stays until the player presses Enter; the house lights up when they do
+          var rel=released(),nx=nextReady(),nxt=(i>0?'A present is waiting on the doorstep. ':'')+(nx>=0?'Another house is open tonight: '+DOORS[nx].name+'.':rel<12?'That is tonight done. '+DOORS[rel].name+' opens '+DOORS[rel].lbl+'.':'');
+          state.holdLit=i;
+          pushModal({icon:'house',col:DOORS[i].acc,kicker:'Night '+(i+1)+' of 12 complete',title:DOORS[i].name+' is lit',body:DOORS[i].keeper+' votes with you. '+litCount()+' of 12 houses lit.'+(late?' Lit after its day, so it counts toward the first stocking only.':''),pips:true,note:nxt,ok:'Continue',after:function(){state.holdLit=-1;litFx={i:i,t:performance.now()};sLight();flash();setTimeout(flushRewards,RM?200:1300)}});
+        }else{litFx={i:i,t:performance.now()+250};setTimeout(sLight,250);flash();banner('The street is lit',litCount()+' of 12 houses lit');setTimeout(flushRewards,RM?200:2100)}}
+      else say('Back on the street.');
+      renderUI()});
+  }
+
+  function renderUI(){
+    var ui=$('ui'),h='',cls='';
+    if(state.bm){cls='takeover';h=bmHtml()}
+    else if(state.modals.length){cls='center dim';h=modalHtml(state.modals[0])}
+    else if(state.screen==='title'){if(!state.started&&state.intro<4){cls='reel-on'}else cls='center dim';h=titleHtml()}
+    else if(state.screen==='inside'){if(state.sc.phase==='final'){cls='center dim'}else cls='scene';h=insideHtml()}
+    ui.className=cls;ui.innerHTML=h;hudKey='';uiDirty=true;save();if(document.body.classList.contains('side-open'))renderSide();
+    $('streetBtn').hidden=state.screen!=='inside';
+    var b=ui.querySelector('.bubble');if(b){var sr=$('stage').getBoundingClientRect(),br=b.getBoundingClientRect();b.style.setProperty('--tail',Math.max(16,Math.min(br.width-36,sr.width*.68-(br.left-sr.left)-10))+'px')}
+    clearTimeout(introT);if(state.screen==='title'&&!state.started&&state.intro<4&&!RM&&!state.modals.length)introT=setTimeout(introNext,13000);
+  }
+  function titleHtml(){
+    var needsEmail=!state.known&&!state.email,h;
+    if(!state.started&&state.intro<4){var r=REEL[state.intro];
+      return '<div class="reel"><span class="tc">THE STORY · 0'+(state.intro+1)+' / 04</span><h2>'+esc(r[0])+'</h2><p>'+esc(r[1])+'</p><div class="dots">'+REEL.map(function(x,k){return '<i class="'+(k===state.intro?'on':k<state.intro?'done':'')+'"></i>'}).join('')+'</div><div class="row"><button class="btn" data-act="introNext" type="button">'+(state.intro===3?'Continue':'Next')+'<kbd class="kh">Enter</kbd></button>'+(state.intro>0?'<button class="lnk" data-act="introBack" type="button">Back</button>':'')+'<button class="lnk" data-act="introSkip" type="button">Skip</button></div></div>'}
+    h='<div class="panel"><span class="eyebrow">// Dec 8 to 23 · Twelve houses, one vote on open source</span><h1>12 days of <span>open source</span></h1>';
+    h+='<p class="lede">One house a night. One question. Under a minute.</p>';
+    h+='<div class="prizes"><div><img src="'+ico('stocking',PCOL[0])+'" alt=""><b>Light 3 houses</b><span>Aiven credits</span></div><div><img src="'+ico('stocking',PCOL[1])+'" alt=""><b>8 houses, each on its day</b><span>More Aiven credits</span></div><div><img src="'+ico('stocking',PCOL[2])+'" alt=""><b>All 12, each on its day</b><span>A gift card</span></div></div>';
+    var wel='<p class="welcome">Welcome, '+esc(state.known?'Sam':(state.name||'builder'))+'.'+(state.known&&!state.started?' <button class="lnk" data-act="notme" type="button">Not you?</button>':'')+'</p>';
+    if(needsEmail)h+='<form class="box" id="gateForm"><h3>Add your name to start</h3><input id="nmIn" type="text" placeholder="First name" required autocomplete="given-name" maxlength="40"><input id="em" type="email" placeholder="you@company.com" required autocomplete="email"><p class="note">We use your work email to save your progress and match you to your invitation. You will not see this step when you arrive from one of our emails.</p><div class="row"><button class="btn" type="submit">Continue</button>'+(state.referredBy?'<button class="lnk" data-act="notmeBack" type="button">Back</button>':'')+'</div></form>';
+    else h+=wel+'<div class="row"><button class="btn big" data-act="'+(state.started?'toStreet':'start')+'" type="button">'+(state.started?'Back to the street':'Start')+'<kbd class="kh">Enter</kbd></button>'+(state.started?'':'<button class="lnk" data-act="introReplay" type="button">Watch the story again</button>')+'</div><p class="note">By playing you agree to the '+termsLink('terms and conditions')+'. <a class="tlnk" href="https://aiven.io/privacy" target="_blank" rel="noopener">Privacy policy</a>.'+(state.started?' <button class="lnk" data-act="startOver" type="button">Start again</button>':'')+'</p>'+RT;
+    return h+'</div>';
+  }
+  function insideHtml(){
+    var sc=state.sc,i=sc.i,d=DOORS[i],gm=G();
+    if(sc.phase==='final')return finalHtml();
+    var wz='<span class="thm">'+esc(d.name)+' · '+esc(THEME[i])+'</span><span class="whoz">'+esc(d.keeper)+'<i>'+esc(ROLES[i])+'</i></span>';
+    if(sc.phase==='hall'){var n=played();return '<div class="bubble">'+wz+'<p>The whole town is here, and the vote is called. <em>Carry on as it is, or build on open source?</em></p><div class="lights vote" aria-label="The houses vote one by one">'+DOORS.slice(0,11).map(function(x,q){return '<i class="on" style="animation-delay:'+(0.7+q*0.3).toFixed(2)+'s" title="'+esc(x.name)+'"></i>'}).join('')+'</div><p class="vres" style="animation-delay:4.3s"><b>The town votes for change.</b> '+(n>=11?'All eleven houses voted with you. ':n>0?n+' of 11 houses voted with you, and the rest of the town followed. ':'')+'From January, it builds on open source.</p></div><span></span>'}
+    if(sc.phase==='meet')return '<div class="bubble">'+wz+'<p><b class="cp">'+esc(GREET[i])+'</b> '+esc(INTRO[i])+'</p><span class="ntc">'+esc(d.n)+'</span></div><span></span>';
+    if(sc.phase==='ask')return '<div class="bubble">'+wz+'<p>'+d.q+'</p></div><div class="choices"><span class="eyebrow">// Your answer</span><div class="opts">'+d.opts.map(function(o,ix){return '<button class="opt" type="button" data-act="choose" data-ix="'+ix+'"><b>'+(ix+1)+'</b><span>'+esc(o.t)+'</span></button>'}).join('')+'</div></div>';
+    var o=d.opts[gm.c[i]];
+    return '<div class="bubble">'+wz+'<p>'+esc(o.r)+' <em>You have my vote.</em></p>'+(sc.just?'':'<p class="sm">What you were handed here is in your log.</p>')+'</div><span></span>';
+  }
+  function finalHtml(){
+    var er=earned(),q=qual(),best=er[1]?1:er[0]?0:-1,cta='',h;
+    h='<span class="eyebrow">// Dec 23 · The town has voted</span><h2>Congratulations. You finished 12 Days of Open Source.</h2><p class="lede">You lit '+litCount()+' of 12 houses, and the town is building on open source.</p>';
+    if(q){var don=giftDonated(2),live=linkLive({link:{href:REW[2].url,claim:2}});
+      h+='<div class="fprize"><img src="'+ico('stocking',PCOL[2])+'" alt=""><div><span class="eyebrow">// Your final prize</span><h3>'+(don?'$20 donated to the Open Source Collective':'A $20 gift card')+'</h3><p class="note">For lighting all twelve houses, each on its day.'+(don||live?'':' The link to claim it is being added.')+'</p></div></div>'+giftChk();
+      if(!don&&live)cta='<a class="btn" id="finCta" href="'+REW[2].url+'" target="_blank" rel="noopener" data-act="claim" data-i="2">'+esc(REW[2].cta)+'<kbd class="kh">Enter</kbd></a>'}
+    else{h+='<div class="fprize"><img src="'+ico('stocking','#56608F')+'" alt=""><div><span class="eyebrow">// The final prize</span><h3>The gift card was for all 12 houses, each on its day</h3><p class="note">You lit '+ontimeCount()+' on their day.'+(best>=0?' Your '+esc(REW[best].t)+' are still yours.':'')+'</p></div></div>'+(best>=0?codeHtml(best):'');
+      if(best>=0)cta='<a class="btn" id="finCta" href="'+REW[best].url+'" target="_blank" rel="noopener" data-act="claim" data-i="'+best+'">'+esc(REW[best].cta)+'<kbd class="kh">Enter</kbd></a>'}
+    h+='<div class="row">'+cta+'<a class="btn ghost" href="https://aiven.io/book-demo" target="_blank" rel="noopener" data-act="demo">Book a demo</a><button class="lnk" data-act="leave" type="button">Back to the street</button></div>';
+    h+='<p class="note">'+(q?'Your credit codes are saved in your log. ':'')+termsLink('Terms and conditions')+'</p>'+RT;
+    return '<div class="panel fin">'+h+'</div>';
+  }
+
+  /* ---------- actions ---------- */
+  function act(a,ds){
+    var gm=G();
+    if(a==='introNext'){introNext();return}
+    if(a==='introSkip'){state.intro=4;renderUI();return}
+    if(a==='introBack'){state.intro=Math.max(0,state.intro-1);renderUI();return}
+    if(a==='fsNext'){state.sc.fs=Math.min(3,(state.sc.fs||0)+1);renderUI();return}
+    if(a==='fsBack'){state.sc.fs=Math.max(0,(state.sc.fs||0)-1);renderUI();return}
+    if(a==='startOver'){wipe();reset();return}
+    if(a==='introReplay'){state.intro=0;renderUI();return}
+    if(a==='modalOk'){closeModal();return}
+    if(a==='terms'){state.terms=true;renderUI();return}
+    if(a==='termsClose'){state.terms=false;renderUI();return}
+    if(a==='bmClose'){state.bm=false;renderUI();return}
+    if(a==='start'){state.started=true;state.intro=4;state.bm=!state.bookmarkShown;state.bookmarkShown=true;say('You step outside. It is snowing.');try{window.focus();cv.focus()}catch(e){}addLog('story_started',who()+' · not scored');spawn();if(litCount()===0&&!state.wcPulled)state.wcx=P.x+18;state.screen='street';renderUI();nightBanner();return}
+    if(a==='toStreet'){if(state.screen==='title')spawn();state.screen='street';renderUI();nightBanner();return}
+    if(a==='cardClose'){state.card=null;renderUI();return}
+    if(a==='yes'){state.confirmed=true;addLog('identity_confirmed','new device confirmed by '+who());renderUI();return}
+    if(a==='notme'){state.referredBy='lead 00Q…8F2';addLog('identity_rejected','visitor said not them · starts a new lead, referred by '+state.referredBy);state.known=false;state.email='';state.name='';state.wcx=0;state.wcPulled=false;state.opened={};state.visited={};state.ontime={};state.confirmed=false;state.started=false;state.g=fresh();renderTop();renderUI();return}
+    if(a==='notmeBack'){state.known=true;state.referredBy=undefined;state.email='';state.name='';addLog('identity_restored','visitor went back · still the lead from the link');renderUI();return}
+    if(a==='demo'){addLog('demo_requested',who()+' · clicked Book a demo · aiven.io/book-demo · persona '+LEAN[persona()].p);return}
+    if(a==='choose'){
+      var i=state.sc.i,o=DOORS[i].opts[+ds.ix];if(gm.c[i]!==undefined)return;
+      gm.c[i]=+ds.ix;gm.lean[o.l]++;if(!state.opened[i])markOpen(i);
+      addLog('choice_made','door '+(i+1)+' · '+who()+' · "'+o.t+'" · leans '+LEAN[o.l].p+' · not scored');say('You told '+DOORS[i].keeper+': '+o.t);flash();
+      renderTop();state.sc.phase='reply';state.sc.just=true;state.sc.at=performance.now();renderUI();return}
+    if(a==='leave'){leave();return}
+    if(a==='claim'){if(+ds.i===2){if(state.gift==='donated')return;state.gift='claimed'}addLog('reward_claimed',REW[+ds.i].t+' · '+who());return}
+    if(a==='donate'){setGift(true);return}
+    if(a==='story'){addLog('story_read','door '+(+ds.i+1)+' · '+DOORS[+ds.i].item.fmt+' · '+who()+' · not scored');return}
+    if(a==='reveal'){
+      gm.finalSeen=true;if(!state.opened[state.sc.i])markOpen(state.sc.i);state.sc.phase='final';state.sc.just=true;var k=persona();sLight();
+      addLog('journey_complete',who()+' · '+LEAN[k].n+' · '+played()+' of 11 houses lit · proposed January persona: '+LEAN[k].p+' · not scored');
+      renderUI();return}
+    if(a==='copy'){
+      var txt='I finished 12 Days of Open Source as '+LEAN[persona()].n+', with '+litCount()+' of 12 houses lit.';
+      var m=$('copyMsg');try{navigator.clipboard.writeText(txt).then(function(){m.textContent='Copied.'},function(){m.textContent=txt})}catch(e){m.textContent=txt}return}
+    if(a==='shareToggle'){var f=$('shareForm');f.hidden=!f.hidden;if(!f.hidden)$('shareEm').focus();return}
+  }
+  $('ui').addEventListener('click',function(ev){var cp=ev.target.closest('[data-copy]');if(cp){copyCode(cp);return}var t=ev.target.closest('[data-act]');if(!t||t.disabled)return;if(state.screen==='inside'&&performance.now()-uiAt<450&&/^(choose|leave)$/.test(t.getAttribute('data-act')))return;act(t.getAttribute('data-act'),{ix:t.getAttribute('data-ix'),i:t.getAttribute('data-i')});if(t.id==='mLink')closeModal()});
+  $('ui').addEventListener('submit',function(ev){
+    ev.preventDefault();var id=ev.target.id;
+    if(id==='gateForm'){var v=$('em').value.trim(),nm=$('nmIn').value.trim();if(!v||!nm)return;state.email=v;state.name=nm;addLog('gate_passed','email matched to an existing lead, or a new lead is created: '+v+(state.referredBy?' · referred by '+state.referredBy:''));renderUI();return}
+    if(id==='shareForm'){var e=$('shareEm').value.trim();if(!e)return;addLog('referral_sent','to '+e+' · referral link carries ref='+who()+' · colleague starts their own street · no change to rewards');$('shareMsg').textContent='Sent. They get their own link.';$('shareEm').value='';return}
+    if(id==='demoForm'){var n=$('dmName').value.trim(),m=$('dmEm').value.trim();if(!n||!m)return;addLog('demo_requested',who()+' · '+n+' · '+m+' · persona '+LEAN[persona()].p+' · creates a sales-routed demo request (scores)');$('dmMsg').textContent='Thanks. Someone from Aiven will be in touch.';ev.target.querySelector('button').disabled=true}
+  });
+  cv.addEventListener('click',function(ev){
+    if(state.screen!=='street')return;
+    if(state.modals.length||state.bm||state.terms)return;
+    var r=cv.getBoundingClientRect(),wx=cam+(ev.clientX-r.left)/S,wy=(ev.clientY-r.top)/S,hit=-1;
+    if(wcOn()&&Math.abs(wx-state.wcx)<9&&wy>GY-16){walkTo(state.wcx);state.walked=true;return}
+    for(var c=1;c<12;c++)if(isLit(c)&&!state.crackers[c]&&Math.abs(wx-CRX[c])<9&&wy>GY-16){walkTo(CRX[c]);state.walked=true;return}
+    for(var i=0;i<12;i++)if(Math.abs(wx-HX[i])<(i===11?44:32)){hit=i;break}
+    if(hit>=0)walkTo(HX[hit],hit<released()?hit:undefined);else walkTo(wx);
+    state.walked=true;
+  });
+  function typing(ev){var tag=(ev.target.tagName||'').toLowerCase();return tag==='input'||tag==='select'||tag==='textarea'}
+  function hit(k,on){var el=document.querySelector('#keys [data-k="'+(k.length===1?k.toLowerCase():k)+'"]');if(el)el.classList.toggle('hit',on)}
+  document.addEventListener('keydown',function(ev){
+    if(typing(ev)||$('drawer').classList.contains('on'))return;
+    if(ev.key==='D'&&ev.shiftKey){$('drawer').classList.toggle('on');return}
+    var k=ev.key,onBtn=/^(button|a|summary)$/i.test(ev.target.tagName||''),logOn=document.body.classList.contains('side-open');
+    hit(k,true);
+    if((k==='l'||k==='L'||k==='i'||k==='I')&&state.started){setSide(!logOn);return}
+    if(state.bm){if(k==='Escape'||((k==='Enter'||k===' ')&&!onBtn&&!ev.repeat)){ev.preventDefault();state.bm=false;renderUI()}return}
+    if(logOn){if(k==='Escape')setSide(false);return}
+    if(state.modals.length){if(k==='Escape'){ev.preventDefault();if(!(state.modals[0].must&&linkLive(state.modals[0])))closeModal()}else if((k==='Enter'||k===' ')&&!onBtn&&!ev.repeat){ev.preventDefault();modalPrimary()}return}
+    if(state.screen==='title'){
+      if(k==='Enter'&&!onBtn&&!ev.repeat){ev.preventDefault();if(!state.started&&state.intro<4)introNext();else{var sb=document.querySelector('#ui [data-act="start"],#ui [data-act="toStreet"]');if(sb)sb.click()}}
+      else if(k==='Escape'&&state.intro<4){state.intro=4;renderUI()}
+      return}
+    if(state.screen==='street'){
+      if(ev.repeat&&/^(ArrowLeft|ArrowRight|a|A|d|D|Enter)$/.test(k)){ev.preventDefault();return}
+      if(k==='ArrowLeft'||k==='a'||k==='A'){keys.l=true;state.walked=true;ev.preventDefault()}
+      else if(k==='ArrowRight'||k==='d'||k==='D'){keys.r=true;state.walked=true;ev.preventDefault()}
+      else if(k===' '&&!onBtn){ev.preventDefault();if(!P.jy){P.jy=.01;P.jv=98;beep(320,.08,'square',.03,0)}}
+      else if(k==='ArrowUp'||k==='w'||k==='W'){var i=near();if(i>=0){ev.preventDefault();tryEnter(i)}}
+      else if(k==='Enter'&&!onBtn){ev.preventDefault();doAction()}
+    }else if(state.screen==='inside'){
+      var ph=state.sc.phase;
+      if(ph==='ask'&&/^[1-3]$/.test(k)){act('choose',{ix:+k-1})}
+      else if(k==='Escape'){leave()}
+      else if(ph!=='final'&&ph!=='ask'&&(k==='Enter'||k===' ')&&!onBtn&&!ev.repeat){ev.preventDefault();doAction()}
+      else if(ph==='final'&&k==='Enter'&&!onBtn&&!ev.repeat){ev.preventDefault();var fc=$('finCta');if(fc)fc.click();else leave()}
+    }
+  });
+  document.addEventListener('keyup',function(ev){var k=ev.key;hit(k,false);if(k==='ArrowLeft'||k==='a'||k==='A')keys.l=false;if(k==='ArrowRight'||k==='d'||k==='D')keys.r=false});
+  window.addEventListener('blur',function(){keys.l=keys.r=false});
+
+  /* ---------- boot ---------- */
+  function reset(){
+    state={screen:'title',started:false,opened:{},visited:{},ontime:{},known:$('arrive').value==='link',email:'',name:'',log:[],g:fresh(),sc:null,confirmed:false,walked:false,card:null,crackers:{},wcx:0,wcPulled:false,modals:[],msgs:[],pending:[],intro:0,crown:false,bookmarkShown:false,gift:'',bm:false,terms:false};
+    CONF.length=0;litFx=null;FP.length=0;$('banner').hidden=true;P.x=60;P.tx=null;
+    if(state.known)addLog('page_view','arrived from email link · lead identified · '+fmt(today.value));
+    renderLog();renderTop();renderUI();
+  }
+  today.addEventListener('change',function(){addLog('date_changed','game now treats today as '+fmt(today.value)+' · '+released()+' doors released');renderTop();hudKey='';recap()});
+  $('arrive').addEventListener('change',function(){wipe();reset()});
+  $('reset').addEventListener('click',function(){wipe();reset();$('drawer').classList.remove('on')});
+  window.addEventListener('resize',resize);
+  reset();load();renderTop();renderUI();setSide(false);resize();
+  var last=0;
+  function frame(t){var dt=Math.min(.05,(t-last)/1000||0);last=t;update(dt,t);draw(t);requestAnimationFrame(frame)}
+  requestAnimationFrame(frame);
+  // test hooks for the prototype only
+  window.__game={doAction:doAction,nextAction:nextAction,closeModal:closeModal,CRX:CRX,TREEX:TREEX,state:function(){return state},P:P,HX:HX,tryEnter:tryEnter,act:act,leave:leave,setDay:function(d){today.value=d;today.dispatchEvent(new Event('change'))},dims:function(){return {S:S,W:W,H:H,GY:GY,cam:cam}}};
+})();
+</script>

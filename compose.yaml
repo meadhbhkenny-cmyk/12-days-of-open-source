@@ -1,0 +1,12 @@
+# Aiven Runtime reads this file to see what the app needs.
+# "game" is built from the Dockerfile. "db" tells Runtime to attach an Aiven for PostgreSQL
+# service and hand the app its address as DATABASE_URL.
+services:
+  game:
+    build: .
+    ports:
+      - "8080:8080"
+    depends_on:
+      - db
+  db:
+    image: postgres:15
