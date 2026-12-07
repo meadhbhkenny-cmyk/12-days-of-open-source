@@ -23,6 +23,11 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 LID = re.compile(r"^[A-Za-z0-9_-]{1,64}$")
 MAX_BODY = 64 * 1024
 INJECT = "<script>window.TWELVE_DAYS={api:'/api'}</script>\n"
+# Must match the door dates in index.html. A house counts as lit "on its day" for 36 hours from 00:00 GMT.
+DOOR_DAYS = ["2026-12-08", "2026-12-09", "2026-12-10", "2026-12-11", "2026-12-14", "2026-12-15",
+             "2026-12-16", "2026-12-17", "2026-12-18", "2026-12-21", "2026-12-22", "2026-12-23"]
+DOOR_OPEN_MS = [int(datetime.fromisoformat(d + "T00:00:00+00:00").timestamp() * 1000) for d in DOOR_DAYS]
+ON_DAY_MS = 36 * 3600 * 1000
 
 
 def now_ms():
@@ -30,6 +35,18 @@ def now_ms():
     if fake:
         return int(datetime.fromisoformat(fake.replace("Z", "+00:00")).timestamp() * 1000)
     return int(time.time() * 1000)
+
+
+def checked_progress(new, old):
+    """Drop houses the player could not have lit by the server's clock. Houses already saved are kept."""
+    now = now_ms()
+    rules = {"opened": lambda o: now >= o, "ontime": lambda o: o <= now < o + ON_DAY_MS}
+    for field, allowed in rules.items():
+        claimed = new.get(field) if isinstance(new.get(field), dict) else {}
+        saved = old.get(field) if isinstance(old.get(field), dict) else {}
+        new[field] = {k: v for k, v in claimed.items()
+                      if k in saved or (k.isdigit() and int(k) < 12 and allowed(DOOR_OPEN_MS[int(k)]))}
+    return new
 
 
 class Store:
@@ -99,7 +116,7 @@ class Store:
             e = ev.get(lid, {"last": updated, "content": 0, "codes": 0, "claimed": 0, "demo": ""})
             out.append({"lead_id": lid, "name": p.get("name", ""), "email": p.get("email", ""), "houses_lit": lit, "lit_on_their_day": on_day,
                         "stocking_1": lit >= 3, "stocking_2": on_day >= 8, "stocking_3": on_day >= 12,
-                        "content_opened": e["content"], "codes_copied": e["codes"], "gift_card": p.get("gift", "") or ("earned" if on_day >= 12 else ""),
+                        "content_opened": e["content"], "codes_copied": e["codes"], "gift_card": (p.get("gift") or "earned") if on_day >= 12 else "",
                         "persona": persona, "demo_requested": "yes" if e["demo"] else "", "demo_detail": e["demo"],
                         "segment": "Finisher" if lit >= 8 else ("Player" if lit >= 1 else "Visited only"),
                         "last_active_utc": datetime.fromtimestamp(max(e["last"], updated) / 1000, timezone.utc).strftime("%Y-%m-%d %H:%M")})
@@ -245,7 +262,8 @@ class Handler(BaseHTTPRequestHandler):
             assert isinstance(data, dict)
         except Exception:
             return self.send(400, '{"error":"bad body"}')
-        STORE.put_progress(m.group(1), json.dumps(data))
+        old = json.loads(STORE.get_progress(m.group(1)))
+        STORE.put_progress(m.group(1), json.dumps(checked_progress(data, old)))
         self.send(200, '{"ok":true}')
 
     def do_POST(self):
