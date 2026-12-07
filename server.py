@@ -30,6 +30,10 @@ DOOR_OPEN_MS = [int(datetime.fromisoformat(d + "T00:00:00+00:00").timestamp() * 
 ON_DAY_MS = 36 * 3600 * 1000
 # Saved for the reports, never sent back to the browser: anyone with a lead id can load its progress.
 PRIVATE = ("email", "name")
+# Must match the addLog() types in index.html.
+EVENT_TYPES = {"page_view", "date_changed", "identity_confirmed", "identity_rejected", "identity_restored", "gate_passed",
+               "story_started", "door_open", "choice_made", "door_lit", "story_read", "present_opened", "code_copied",
+               "reward_unlocked", "reward_claimed", "reward_donated", "demo_requested", "referral_sent", "journey_complete"}
 
 
 def now_ms():
@@ -277,8 +281,8 @@ class Handler(BaseHTTPRequestHandler):
             return self.send(404, '{"error":"not found"}')
         try:
             e = json.loads(self.body() or "")
-            typ = str(e.get("type", ""))[:64]
-            assert re.match(r"^[a-z_]{1,64}$", typ)
+            typ = str(e.get("type", ""))
+            assert typ in EVENT_TYPES
         except Exception:
             return self.send(400, '{"error":"bad body"}')
         lid = str(e.get("lid", ""))
