@@ -400,28 +400,19 @@ kbd.hit{background:var(--green);color:var(--bg);border-color:var(--green)}
 
 <aside id="drawer" aria-label="Demo view panel">
   <div class="dh">
-    <div class="row" style="gap:6px"><button class="tb dtab on" data-d="ctl" type="button">Controls</button><button class="tb dtab" data-d="log" type="button">Lead record</button><button class="tb dtab" data-d="rules" type="button">Rules</button></div>
+    <div class="row" style="gap:6px"><button class="tb dtab on" data-d="ctl" type="button">Controls</button><button class="tb dtab" data-d="log" type="button">Lead record</button></div>
     <button class="tb" id="closeD" type="button">Close</button>
   </div>
   <div class="db">
     <div id="d-ctl" class="demo">
-      <span class="eyebrow">// Mockup controls</span>
+      <span class="eyebrow">// Preview controls</span>
       <label>Pretend today is <select id="today"></select></label>
       <label>Visitor arrives <select id="arrive"><option value="link">from the email link (known lead)</option><option value="direct">directly, no link (email gate)</option></select></label>
       <button id="reset" type="button">Restart the game</button>
-      <p class="note">Sample design and copy. Story lines are a first draft. Each night is one question and one present on the doorstep. Players never see this panel; Shift+D opens it. This panel is for review only and comes out of the final game.</p>
     </div>
     <div id="d-log" hidden>
       <div class="eyebrow" style="margin-bottom:14px">// What we record, live</div>
       <div class="logbox" id="log"></div>
-    </div>
-    <div id="d-rules" hidden class="rules">
-      <div><h3>Rewards</h3><p>Any 3 doors: $30 in Aiven credits, code OPENSOURCE_30 (Get started). 8 doors each opened on its date: $50 in Aiven credits, code OPENSOURCE_50 (Create a service). All 12 each on its date: a $20 gift card through Reachdesk, or a $20 donation to the Open Source Collective on the player's behalf if they choose that instead (logged as reward_donated). Each reward shows as an empty stocking until it is earned, then the amount and a claim button appear. Answers never change a reward, and the persona carries no prize.</p></div>
-      <div><h3>Every email link carries the lead</h3><p>Each send links to <code>/12days?lid={lead id}&amp;d={door}</code>, which identifies the lead with no login. A direct visit shows a one-time business email step, matched to an existing lead. A known lead is greeted by first name, with a "Not you?" link.</p></div>
-      <div><h3>The calendar decides what is open</h3><p>The server supplies today's date, not the visitor's device. The game closes at 12:00 GMT on 24 December. A door opens at midnight GMT on its date and counts as on-date for 36 hours, until midday GMT the next day, so no time zone loses out. This mockup works in whole days, so it does not show the extra 12 hours. Dec 12 and 19 are weekends, so doors 5 and 10 open Dec 14 and Dec 21.</p></div>
-      <div><h3>Catching up</h3><p>Released doors stay open. Late doors count toward the first surprise and can still be played. The second and final surprises need doors opened on their own day. On the tree, a gold ornament is a door opened on its day and a silver one is a late door.</p></div>
-      <div><h3>Events, all unscored</h3><p><code>door_open</code>, <code>door_lit</code>, <code>story_started</code>, <code>choice_made</code>, <code>present_opened</code>, <code>story_read</code>, <code>journey_complete</code> and <code>reward_unlocked</code> write to the lead's campaign member status. Only reward steps and <code>demo_requested</code> (door 12) score.</p></div>
-      <div><h3>Persona for January</h3><p>Each answer leans toward principle, proof or pace. The persona read out at the Town Hall (open, steady or fast) is logged as the proposed January persona and picks each nurture email's story and asset.</p></div>
     </div>
   </div>
 </aside>
@@ -563,9 +554,12 @@ kbd.hit{background:var(--green);color:var(--bg);border-color:var(--green)}
   function isLit(i){return i===11?G().finalSeen:G().c[i]!==undefined}
   function nextReady(){var rel=released(),i;for(i=0;i<rel;i++)if(DOORS[i].d===today.value&&!isLit(i))return i;for(i=0;i<rel;i++)if(!isLit(i))return i;return -1}
   function persona(){var l=G().lean,m=Math.max(l.o,l.s,l.f),n=['o','s','f'].filter(function(k){return l[k]===m});return (m===0||n.length>1)?'x':n[0]}
-  function who(){return state.known?(CFG.lid?'lead '+CFG.lid:'lead 00Q…8F2 (from link)'):(state.email||'unknown visitor')}
+  function who(){return state.known?(CFG.lid?'lead '+CFG.lid:'sample lead (from link)'):(state.email||'unknown visitor')}
   // HOSTING. On Aiven Runtime the small server in runtime-app sets window.TWELVE_DAYS={api:'/api'}. With no server the game still runs and saves in this browser only.
   var CFG={api:(window.TWELVE_DAYS&&window.TWELVE_DAYS.api)||'',lid:(function(){try{return new URLSearchParams(location.search).get('lid')||''}catch(e){return ''}})(),nowMs:0};
+  // The email link can carry the lead's first name as fn (in the query or after #). It is read once, then taken out of the address bar.
+  var FN=(function(){try{var v=new URLSearchParams(location.search).get('fn')||new URLSearchParams(location.hash.slice(1)).get('fn')||'';v=v.replace(/[^A-Za-z\u00C0-\u024F' -]/g,'').trim().slice(0,30);if(v&&window.history&&history.replaceState){var u=new URL(location.href);u.searchParams.delete('fn');u.hash='';history.replaceState(null,'',u.pathname+u.search)}return v}catch(e){return ''}})();
+  var HOSTED=!!CFG.api;
   var SAVE='12days:v1:'+(CFG.lid||'local'),KEEP=['started','opened','visited','ontime','email','name','g','crackers','wcx','wcPulled','crown','gift','bookmarkShown','lastLit','known'],saveT=0;
   function closed(){return CFG.nowMs?CFG.nowMs>=Date.UTC(2026,11,24,12):today.value>='2026-12-24'}
   function onDate(i){if(CFG.nowMs){var o=Date.parse(DOORS[i].d+'T00:00:00Z');return CFG.nowMs>=o&&CFG.nowMs<o+36*3600e3}return DOORS[i].d===today.value}
@@ -575,7 +569,7 @@ kbd.hit{background:var(--green);color:var(--bg);border-color:var(--green)}
     if(CFG.api&&CFG.lid&&j){clearTimeout(saveT);saveT=setTimeout(function(){try{fetch(CFG.api+'/progress/'+encodeURIComponent(CFG.lid),{method:'PUT',keepalive:true,headers:{'Content-Type':'application/json'},body:j}).catch(function(){})}catch(e){}},700)}
   }
   function wipe(){try{localStorage.removeItem(SAVE)}catch(e){}}
-  function restore(o){if(!o||!o.started)return false;KEEP.forEach(function(k){if(o[k]!==undefined)state[k]=o[k]});state.intro=4;state.screen='title';return true}
+  function restore(o){if(!o||!o.started)return false;KEEP.forEach(function(k){if(o[k]!==undefined)state[k]=o[k]});state.intro=4;state.screen='title';if(FN&&state.known)state.name=FN;return true}
   function load(){
     try{restore(JSON.parse(localStorage.getItem(SAVE)||'null'))}catch(e){}
     if(!CFG.api)return;
@@ -755,7 +749,7 @@ kbd.hit{background:var(--green);color:var(--bg);border-color:var(--green)}
   $('closeD').addEventListener('click',function(){$('drawer').classList.remove('on')});
   document.querySelectorAll('.dtab').forEach(function(b){b.addEventListener('click',function(){
     document.querySelectorAll('.dtab').forEach(function(x){x.classList.toggle('on',x===b)});
-    ['ctl','log','rules'].forEach(function(k){$('d-'+k).hidden=(k!==b.getAttribute('data-d'))});
+    ['ctl','log'].forEach(function(k){$('d-'+k).hidden=(k!==b.getAttribute('data-d'))});
   })});
 
   /* ---------- world ---------- */
@@ -1092,9 +1086,9 @@ kbd.hit{background:var(--green);color:var(--bg);border-color:var(--green)}
     h='<div class="panel"><span class="eyebrow">// Dec 8 to 23 · Twelve houses, one vote on open source</span><h1>12 days of <span>open source</span></h1>';
     h+='<p class="lede">One house a night. One question. Under a minute.</p>';
     h+='<div class="prizes"><div><img src="'+ico('stocking',PCOL[0])+'" alt=""><b>Light 3 houses</b><span>Aiven credits</span></div><div><img src="'+ico('stocking',PCOL[1])+'" alt=""><b>8 houses, each on its day</b><span>More Aiven credits</span></div><div><img src="'+ico('stocking',PCOL[2])+'" alt=""><b>All 12, each on its day</b><span>A gift card</span></div></div>';
-    var wel='<p class="welcome">Welcome, '+esc(state.known?'Sam':(state.name||'builder'))+'.'+(state.known&&!state.started?' <button class="lnk" data-act="notme" type="button">Not you?</button>':'')+'</p>';
+    var wel='<p class="welcome">Welcome, '+esc(state.name||'builder')+'.'+(state.known&&!state.started?' <button class="lnk" data-act="notme" type="button">Not you?</button>':'')+'</p>';
     if(needsEmail)h+='<form class="box" id="gateForm"><h3>Add your name to start</h3><input id="nmIn" type="text" placeholder="First name" required autocomplete="given-name" maxlength="40"><input id="em" type="email" placeholder="you@company.com" required autocomplete="email"><p class="note">We use your work email to save your progress and match you to your invitation. You will not see this step when you arrive from one of our emails.</p><div class="row"><button class="btn" type="submit">Continue</button>'+(state.referredBy?'<button class="lnk" data-act="notmeBack" type="button">Back</button>':'')+'</div></form>';
-    else h+=wel+'<div class="row"><button class="btn big" data-act="'+(state.started?'toStreet':'start')+'" type="button">'+(state.started?'Back to the street':'Start')+'<kbd class="kh">Enter</kbd></button>'+(state.started?'':'<button class="lnk" data-act="introReplay" type="button">Watch the story again</button>')+'</div><p class="note">By playing you agree to the '+termsLink('terms and conditions')+'. <a class="tlnk" href="https://aiven.io/privacy" target="_blank" rel="noopener">Privacy policy</a>.'+(state.started?' <button class="lnk" data-act="startOver" type="button">Start again</button>':'')+'</p>'+RT;
+    else h+=wel+'<div class="row"><button class="btn big" data-act="'+(state.started?'toStreet':'start')+'" type="button">'+(state.started?'Back to the street':'Start')+'<kbd class="kh">Enter</kbd></button>'+(state.started?'':'<button class="lnk" data-act="introReplay" type="button">Watch the story again</button>')+'</div><p class="note">By playing you agree to the '+termsLink('terms and conditions')+'. <a class="tlnk" href="https://aiven.io/privacy" target="_blank" rel="noopener">Privacy policy</a>.'+(state.started&&!HOSTED?' <button class="lnk" data-act="startOver" type="button">Start again</button>':'')+'</p>'+RT;
     return h+'</div>';
   }
   function insideHtml(){
@@ -1128,7 +1122,7 @@ kbd.hit{background:var(--green);color:var(--bg);border-color:var(--green)}
     if(a==='introBack'){state.intro=Math.max(0,state.intro-1);renderUI();return}
     if(a==='fsNext'){state.sc.fs=Math.min(3,(state.sc.fs||0)+1);renderUI();return}
     if(a==='fsBack'){state.sc.fs=Math.max(0,(state.sc.fs||0)-1);renderUI();return}
-    if(a==='startOver'){wipe();reset();return}
+    if(a==='startOver'){if(HOSTED)return;wipe();reset();if(state.known)state.name='Sam';return}
     if(a==='introReplay'){state.intro=0;renderUI();return}
     if(a==='modalOk'){closeModal();return}
     if(a==='terms'){state.terms=true;renderUI();return}
@@ -1180,7 +1174,7 @@ kbd.hit{background:var(--green);color:var(--bg);border-color:var(--green)}
   function hit(k,on){var el=document.querySelector('#keys [data-k="'+(k.length===1?k.toLowerCase():k)+'"]');if(el)el.classList.toggle('hit',on)}
   document.addEventListener('keydown',function(ev){
     if(typing(ev)||$('drawer').classList.contains('on'))return;
-    if(ev.key==='D'&&ev.shiftKey){$('drawer').classList.toggle('on');return}
+    if(ev.key==='D'&&ev.shiftKey&&!HOSTED){$('drawer').classList.toggle('on');return}
     var k=ev.key,onBtn=/^(button|a|summary)$/i.test(ev.target.tagName||''),logOn=document.body.classList.contains('side-open');
     hit(k,true);
     if((k==='l'||k==='L'||k==='i'||k==='I')&&state.started){setSide(!logOn);return}
@@ -1211,7 +1205,7 @@ kbd.hit{background:var(--green);color:var(--bg);border-color:var(--green)}
 
   /* ---------- boot ---------- */
   function reset(){
-    state={screen:'title',started:false,opened:{},visited:{},ontime:{},known:$('arrive').value==='link',email:'',name:'',log:[],g:fresh(),sc:null,confirmed:false,walked:false,card:null,crackers:{},wcx:0,wcPulled:false,modals:[],msgs:[],pending:[],intro:0,crown:false,bookmarkShown:false,gift:'',bm:false,terms:false};
+    state={screen:'title',started:false,opened:{},visited:{},ontime:{},known:HOSTED?!!CFG.lid:$('arrive').value==='link',email:'',name:'',log:[],g:fresh(),sc:null,confirmed:false,walked:false,card:null,crackers:{},wcx:0,wcPulled:false,modals:[],msgs:[],pending:[],intro:0,crown:false,bookmarkShown:false,gift:'',bm:false,terms:false};
     CONF.length=0;litFx=null;FP.length=0;$('banner').hidden=true;P.x=60;P.tx=null;
     if(state.known)addLog('page_view','arrived from email link · lead identified · '+fmt(today.value));
     renderLog();renderTop();renderUI();
@@ -1220,7 +1214,8 @@ kbd.hit{background:var(--green);color:var(--bg);border-color:var(--green)}
   $('arrive').addEventListener('change',function(){wipe();reset()});
   $('reset').addEventListener('click',function(){wipe();reset();$('drawer').classList.remove('on')});
   window.addEventListener('resize',resize);
-  reset();load();renderTop();renderUI();setSide(false);resize();
+  if(HOSTED){var dr=$('drawer');if(dr&&dr.parentNode)dr.hidden=true}
+  reset();if(state.known)state.name=FN||(HOSTED?'':'Sam');load();renderTop();renderUI();setSide(false);resize();
   var last=0;
   function frame(t){var dt=Math.min(.05,(t-last)/1000||0);last=t;update(dt,t);draw(t);requestAnimationFrame(frame)}
   requestAnimationFrame(frame);
