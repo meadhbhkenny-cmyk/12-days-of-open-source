@@ -71,6 +71,11 @@ def door(k):
     return int(k) if k.isdecimal() and k == str(int(k)) and int(k) < 12 else None
 
 
+def cell(v):
+    """Spreadsheets run text starting with = + - @ as a formula, so player-written CSV values get a leading '."""
+    return "'" + v if isinstance(v, str) and v[:1] in ("=", "+", "-", "@", "\t", "\r") else v
+
+
 def is_num(v, lo, hi):
     return type(v) in (int, float) and lo <= v <= hi
 
@@ -318,7 +323,7 @@ class Handler(BaseHTTPRequestHandler):
             w = csv.DictWriter(out, fieldnames=cols)
             w.writeheader()
             for r in rows:
-                w.writerow({k: r[k] for k in cols})
+                w.writerow({k: cell(r[k]) for k in cols})
             return self.send(200, out.getvalue(), "text/csv", {"Content-Disposition": 'attachment; filename="12-days-leads.csv"'})
         if u.path == "/api/export.csv":
             if not self.admin(q):
@@ -327,7 +332,7 @@ class Handler(BaseHTTPRequestHandler):
             w = csv.writer(out)
             w.writerow(["time_utc", "lead_id", "event", "detail", "game_day"])
             for ts, lid, typ, detail, day in STORE.events():
-                w.writerow([datetime.fromtimestamp(ts / 1000, timezone.utc).strftime("%Y-%m-%d %H:%M:%S"), lid, typ, detail, day])
+                w.writerow([datetime.fromtimestamp(ts / 1000, timezone.utc).strftime("%Y-%m-%d %H:%M:%S"), cell(lid), typ, cell(detail), day])
             return self.send(200, out.getvalue(), "text/csv", {"Content-Disposition": 'attachment; filename="12-days-events.csv"'})
         self.send(404, '{"error":"not found"}')
 
