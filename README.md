@@ -7,7 +7,8 @@ A small app that serves the game and gives it server time, saved progress and ev
 | File | What it is |
 |---|---|
 | `index.html` | The game. Rebuilt from `../12-days-src/street.tpl.html` by `python3 ../12-days-src/build_street.py`. |
-| `server.py` | The server. Python standard library, plus `psycopg` for PostgreSQL. |
+| `server.py` | The server. Python standard library, plus `psycopg` for PostgreSQL. It also adds the link preview tags to the game page. |
+| `og.png` | The link preview image, 1200 × 630 pixels. A screenshot of the game's title screen. |
 | `Dockerfile` | Builds the container Runtime runs. |
 | `requirements.txt` | The one dependency. |
 | `compose.yaml` | Tells Runtime the app needs a PostgreSQL service, so it attaches one and passes its address as `DATABASE_URL`. |
@@ -17,7 +18,7 @@ A small app that serves the game and gives it server time, saved progress and ev
 1. Put this folder in a GitHub repository.
 2. In the Aiven Console, create a Runtime app from that repository and branch. Choose `compose.yaml` as the manifest and scan it.
 3. Expose port `8080` to public networks. Runtime gives the app an HTTPS address.
-4. Add a custom domain, a subdomain of aiven.io, and create the DNS record Runtime shows.
+4. Add the custom domain `12-days-of-open-source.aiven.io` and create the DNS record Runtime shows.
 5. Runtime attaches an Aiven for PostgreSQL service from `compose.yaml` and sets `DATABASE_URL`. If it does not, create one and set `DATABASE_URL` to its service URI yourself.
 6. Set `ADMIN_KEY` to a long random value.
 
@@ -34,12 +35,13 @@ Without `DATABASE_URL` the app uses a local SQLite file. That is fine for a tria
 
 ## How a player is identified
 
-Each email link carries the lead's id: `https://<your-domain>/?lid=<lead id>`. The id can be letters, numbers, `-` and `_`, up to 64 characters. Progress is saved against it, so the player can return on any device. With no `lid`, the game still works and saves in that browser only.
+Each email link carries the lead's id: `https://12-days-of-open-source.aiven.io/?lid=<lead id>`. The id can be letters, numbers, `-` and `_`, up to 64 characters. Progress is saved against it, so the player can return on any device. With no `lid`, the game still works and saves in that browser only.
 
 ## What it records
 
 | Address | What it does |
 |---|---|
+| `GET /og.png` | The image shown when someone shares the game's address in Slack, Teams, LinkedIn, or X. |
 | `GET /healthz` | Says whether the app is up, and whether it is saving to PostgreSQL. |
 | `GET /api/time` | The server's time. The game uses it for which houses are open, the 36-hour "on its day" window, and closing at 12:00 GMT on 24 December. |
 | `GET` and `PUT /api/progress/<lid>` | Load and save one player's progress. |

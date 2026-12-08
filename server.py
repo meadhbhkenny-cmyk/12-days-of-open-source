@@ -23,6 +23,23 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 LID = re.compile(r"^[A-Za-z0-9_-]{1,64}$")
 MAX_BODY = 64 * 1024
 INJECT = "<script>window.TWELVE_DAYS={api:'/api'}</script>\n"
+# Link previews in Slack, Teams, LinkedIn and X. Their crawlers need absolute URLs.
+PUBLIC_URL = "https://12-days-of-open-source.aiven.io"
+PREVIEW_DESCRIPTION = ("Visit one house each weekday from December 8 to 23 and answer its question about open source. "
+                       "Light houses to fill three stockings with Aiven credits and a gift card.")
+PREVIEW = """<meta name="description" content="{d}">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Aiven">
+<meta property="og:title" content="12 Days of Open Source">
+<meta property="og:description" content="{d}">
+<meta property="og:url" content="{u}/">
+<meta property="og:image" content="{u}/og.png">
+<meta property="og:image:type" content="image/png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="The 12 Days of Open Source title screen over a pixel-art winter street at night, with three stockings to fill">
+<meta name="twitter:card" content="summary_large_image">
+""".format(d=PREVIEW_DESCRIPTION, u=PUBLIC_URL)
 # Must match the door dates in index.html. A house counts as lit "on its day" for 36 hours from 00:00 GMT.
 DOOR_DAYS = ["2026-12-08", "2026-12-09", "2026-12-10", "2026-12-11", "2026-12-14", "2026-12-15",
              "2026-12-16", "2026-12-17", "2026-12-18", "2026-12-21", "2026-12-22", "2026-12-23"]
@@ -221,7 +238,10 @@ class Handler(BaseHTTPRequestHandler):
         q = parse_qs(u.query)
         if u.path in ("/", "/index.html"):
             with open(os.path.join(HERE, "index.html"), "r", encoding="utf-8") as f:
-                return self.send(200, INJECT + f.read(), "text/html")
+                return self.send(200, INJECT + PREVIEW + f.read(), "text/html")
+        if u.path == "/og.png":
+            with open(os.path.join(HERE, "og.png"), "rb") as f:
+                return self.send(200, f.read(), "image/png")
         if u.path == "/healthz":
             return self.send(200, json.dumps({"ok": True, "storage": "PostgreSQL" if STORE.pg else "temporary (no DATABASE_URL set)", "report_key_set": bool(os.environ.get("ADMIN_KEY"))}))
         if u.path == "/api/time":
