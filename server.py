@@ -21,7 +21,7 @@ from urllib.parse import urlparse, parse_qs
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 LID = re.compile(r"^[A-Za-z0-9_-]{1,64}$")
-MAX_BODY = 64 * 1024
+MAX_BODY = 16 * 1024
 INJECT = "<script>window.TWELVE_DAYS={api:'/api'}</script>\n"
 # Link previews in Slack, Teams, LinkedIn and X. Their crawlers need absolute URLs.
 PUBLIC_URL = "https://12-days-of-open-source.aiven.io"
@@ -67,7 +67,46 @@ def obj(v):
 
 def door(k):
     """The door index for a progress key such as "3", or None."""
-    return int(k) if str(k).isdecimal() and int(k) < 12 else None
+    k = str(k)
+    return int(k) if k.isdecimal() and k == str(int(k)) and int(k) < 12 else None
+
+
+def is_num(v, lo, hi):
+    return type(v) in (int, float) and lo <= v <= hi
+
+
+def doors_of(v, ok=lambda x: x is True):
+    return {k: x for k, x in obj(v).items() if door(k) is not None and ok(x)}
+
+
+# Must match the fields and types of the KEEP list in index.html.
+PROGRESS_FIELDS = {
+    "started": lambda v: v is True or v is False,
+    "known": lambda v: v is True or v is False,
+    "wcPulled": lambda v: v is True or v is False,
+    "crown": lambda v: v is True or v is False,
+    "bookmarkShown": lambda v: v is True or v is False,
+    "email": lambda v: isinstance(v, str) and len(v) <= 254 and (v == "" or re.match(r"^[^@\s]+@[^@\s]+$", v)),
+    "name": lambda v: isinstance(v, str) and len(v) <= 40,
+    "gift": lambda v: v in ("", "claimed", "donated"),
+    "wcx": lambda v: is_num(v, -1e6, 1e6),
+    "lastLit": lambda v: type(v) is int and door(v) is not None,
+}
+
+
+def valid_progress(p):
+    """Keep only the fields the game saves, each with the type and size the game uses."""
+    out = {k: v for k, v in p.items() if k in PROGRESS_FIELDS and PROGRESS_FIELDS[k](v)}
+    for k in ("opened", "visited", "ontime", "crackers"):
+        if k in p:
+            out[k] = doors_of(p[k])
+    if "g" in p:
+        g = obj(p["g"])
+        lean = obj(g.get("lean"))
+        out["g"] = {"c": doors_of(g.get("c"), lambda x: type(x) is int and 0 <= x < 10),
+                    "lean": {k: lean[k] if is_num(lean.get(k), 0, 1000) and type(lean[k]) is int else 0 for k in "osf"},
+                    "finalSeen": g.get("finalSeen") is True}
+    return out
 
 
 def checked_progress(new, old):
@@ -305,20 +344,20 @@ class Handler(BaseHTTPRequestHandler):
         except Exception:
             return self.send(400, '{"error":"bad body"}')
         old = json.loads(STORE.get_progress(m.group(1)))
-        STORE.put_progress(m.group(1), json.dumps(checked_progress(data, old)))
+        STORE.put_progress(m.group(1), json.dumps(checked_progress(valid_progress(data), old)))
         self.send(200, '{"ok":true}')
 
     def do_POST(self):
         if urlparse(self.path).path != "/api/events":
             return self.send(404, '{"error":"not found"}')
         try:
-            e = json.loads(self.body() or "")
-            typ = str(e.get("type", ""))
-            assert typ in EVENT_TYPES
+            e = obj(json.loads(self.body() or ""))
+            typ, lid, detail, day = (e.get(k, "") for k in ("type", "lid", "detail", "day"))
+            assert typ in EVENT_TYPES and isinstance(detail, str) and len(detail) <= 400
+            assert isinstance(day, str) and re.match(r"^(\d{4}-\d\d-\d\d)?$", day)
         except Exception:
             return self.send(400, '{"error":"bad body"}')
-        lid = str(e.get("lid", ""))
-        STORE.add_event(lid if LID.match(lid) else "", typ, str(e.get("detail", ""))[:400], str(e.get("day", ""))[:10])
+        STORE.add_event(lid if isinstance(lid, str) and LID.match(lid) else "", typ, detail, day)
         self.send(200, '{"ok":true}')
 
     def log_message(self, fmt, *args):  # keep the container log quiet and free of lead ids
