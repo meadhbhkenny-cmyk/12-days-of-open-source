@@ -60,15 +60,24 @@ def now_ms():
     return int(time.time() * 1000)
 
 
+def obj(v):
+    """Saved progress is whatever JSON the client sent, so any field can have any type."""
+    return v if isinstance(v, dict) else {}
+
+
+def door(k):
+    """The door index for a progress key such as "3", or None."""
+    return int(k) if str(k).isdecimal() and int(k) < 12 else None
+
+
 def checked_progress(new, old):
     """Drop houses the player could not have lit by the server's clock. Houses already saved are kept."""
     now = now_ms()
     rules = {"opened": lambda o: now >= o, "ontime": lambda o: o <= now < o + ON_DAY_MS}
     for field, allowed in rules.items():
-        claimed = new.get(field) if isinstance(new.get(field), dict) else {}
-        saved = old.get(field) if isinstance(old.get(field), dict) else {}
-        new[field] = {k: v for k, v in claimed.items()
-                      if k in saved or (k.isdigit() and int(k) < 12 and allowed(DOOR_OPEN_MS[int(k)]))}
+        saved = obj(old.get(field))
+        new[field] = {k: v for k, v in obj(new.get(field)).items()
+                      if k in saved or (door(k) is not None and allowed(DOOR_OPEN_MS[door(k)]))}
     for k in PRIVATE:
         if not new.get(k) and old.get(k):
             new[k] = old[k]
@@ -131,18 +140,18 @@ class Store:
         out = []
         for lid, data, updated in self.run("SELECT lid, data, updated_ms FROM progress ORDER BY updated_ms DESC", fetch=True):
             try:
-                p = json.loads(data)
+                p = obj(json.loads(data))
             except Exception:
                 p = {}
-            lit, on_day = len(p.get("opened") or {}), len(p.get("ontime") or {})
-            lean = ((p.get("g") or {}).get("lean")) or {}
+            lit, on_day = (sum(door(k) is not None for k in obj(p.get(f))) for f in ("opened", "ontime"))
+            lean = {k: v for k, v in obj(obj(p.get("g")).get("lean")).items() if type(v) in (int, float)}
             top = max(lean.values()) if lean else 0
             best = [k for k, v in lean.items() if v == top] if top else []
             persona = {"o": "open", "s": "steady", "f": "fast"}.get(best[0], "") if len(best) == 1 else ("mixed" if lit else "")
             e = ev.get(lid, {"last": updated, "content": 0, "codes": 0, "claimed": 0, "demo": ""})
             out.append({"lead_id": lid, "name": p.get("name", ""), "email": p.get("email", ""), "houses_lit": lit, "lit_on_their_day": on_day,
                         "stocking_1": lit >= 3, "stocking_2": on_day >= 8, "stocking_3": on_day >= 12,
-                        "content_opened": e["content"], "codes_copied": e["codes"], "gift_card": (p.get("gift") or "earned") if on_day >= 12 else "",
+                        "content_opened": e["content"], "codes_copied": e["codes"], "gift_card": str(p.get("gift") or "earned") if on_day >= 12 else "",
                         "persona": persona, "demo_requested": "yes" if e["demo"] else "", "demo_detail": e["demo"],
                         "segment": "Finisher" if lit >= 8 else ("Player" if lit >= 1 else "Visited only"),
                         "last_active_utc": datetime.fromtimestamp(max(e["last"], updated) / 1000, timezone.utc).strftime("%Y-%m-%d %H:%M")})
@@ -152,13 +161,13 @@ class Store:
         lit, on_day, content = [0] * 12, [0] * 12, [0] * 12
         for (data,) in self.run("SELECT data FROM progress", fetch=True):
             try:
-                p = json.loads(data)
+                p = obj(json.loads(data))
             except Exception:
                 continue
-            for k in (p.get("opened") or {}):
-                if str(k).isdigit() and int(k) < 12: lit[int(k)] += 1
-            for k in (p.get("ontime") or {}):
-                if str(k).isdigit() and int(k) < 12: on_day[int(k)] += 1
+            for k in obj(p.get("opened")):
+                if door(k) is not None: lit[door(k)] += 1
+            for k in obj(p.get("ontime")):
+                if door(k) is not None: on_day[door(k)] += 1
         for ts, lid, typ, detail, day in self.events():
             m = re.match(r"door (\d+)", detail or "")
             if typ == "story_read" and m and 1 <= int(m.group(1)) <= 12:
