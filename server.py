@@ -221,7 +221,8 @@ class Handler(BaseHTTPRequestHandler):
         for k, v in (extra or {}).items():
             self.send_header(k, v)
         self.end_headers()
-        self.wfile.write(data)
+        if self.command != "HEAD":
+            self.wfile.write(data)
 
     def body(self):
         n = int(self.headers.get("Content-Length") or 0)
@@ -281,6 +282,8 @@ class Handler(BaseHTTPRequestHandler):
                 w.writerow([datetime.fromtimestamp(ts / 1000, timezone.utc).strftime("%Y-%m-%d %H:%M:%S"), lid, typ, detail, day])
             return self.send(200, out.getvalue(), "text/csv", {"Content-Disposition": 'attachment; filename="12-days-events.csv"'})
         self.send(404, '{"error":"not found"}')
+
+    do_HEAD = do_GET  # link preview crawlers, such as LinkedIn's, check the page with HEAD first
 
     def do_PUT(self):
         m = re.match(r"^/api/progress/([^/]+)$", urlparse(self.path).path)
